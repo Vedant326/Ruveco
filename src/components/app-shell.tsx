@@ -1,7 +1,7 @@
 "use client";
 
 import { doc, updateDoc } from "firebase/firestore";
-import { ArrowLeft, Bell, BellRing, Building2, LogOut, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Bell, BellRing, Building2, ChevronRight, LogOut, ReceiptText, type LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -33,7 +33,18 @@ function isActive(pathname: string, item: NavItem, items: NavItem[]) {
 }
 
 /** Header with bell and account menu, top navigation on desktop, bottom tab bar on phones. */
-export function AppShell({ nav, tripHref, children }: { nav: NavItem[]; tripHref: (tripId: string) => string; children: ReactNode }) {
+export function AppShell({
+  nav,
+  tripHref,
+  bookingHref,
+  children,
+}: {
+  nav: NavItem[];
+  tripHref: (tripId: string) => string;
+  /** Where booking notifications open (owners and customers). */
+  bookingHref?: (bookingId: string) => string;
+  children: ReactNode;
+}) {
   const { user, profile, signOut } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
@@ -66,7 +77,7 @@ export function AppShell({ nav, tripHref, children }: { nav: NavItem[]; tripHref
   const openNotification = (n: AppNotification) => {
     if (!n.readAt) void markRead([n.id]);
     setBellOpen(false);
-    router.push(tripHref(n.tripId));
+    router.push(n.bookingId && bookingHref ? bookingHref(n.bookingId) : tripHref(n.tripId));
   };
 
   const isOwner = profile?.role === "owner";
@@ -206,11 +217,22 @@ export function AppShell({ nav, tripHref, children }: { nav: NavItem[]; tripHref
                 <span className="truncate">{profile.companyName}</span>
               </p>
             )}
-            {isOwner && profile?.address && <p className="line-clamp-2 text-sm text-muted">{profile.address}</p>}
+            {(isOwner || profile?.role === "customer") && profile?.address && <p className="line-clamp-2 text-sm text-muted">{profile.address}</p>}
             <p className="truncate text-sm text-muted">{fmtPhone(profile?.phone) || profile?.email}</p>
             <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-brand-600">{profile?.role}</p>
           </div>
         </div>
+        {isOwner && (
+          <Link
+            href="/owner/plans"
+            onClick={() => setMenuOpen(false)}
+            className="mt-3 flex items-center gap-3 rounded-2xl border border-line p-3 text-sm font-semibold text-ink hover:bg-brand-50"
+          >
+            <ReceiptText className="h-5 w-5 text-brand-600" />
+            <span className="flex-1">Plans and payments</span>
+            <ChevronRight className="h-4 w-4 text-muted" />
+          </Link>
+        )}
         <Button variant="outline" block className="mt-4" icon={<LogOut className="h-4 w-4" />} onClick={signOut}>
           Sign out
         </Button>

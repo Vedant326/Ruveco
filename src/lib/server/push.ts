@@ -27,15 +27,15 @@ async function sendOne(note: NotificationInput) {
 
   const message: BaseMessage = {
     notification: { title: note.title, body: note.message },
-    data: { tripId: note.tripId, tripCode: note.tripCode },
+    data: { tripId: note.tripId, tripCode: note.tripCode, ...(note.bookingId ? { bookingId: note.bookingId } : {}) },
     android: {
       priority: "high",
       notification: {
         channelId: "trip_updates",
         icon: "ic_stat_ruveco",
         color: "#4F0BB8",
-        // A newer update for the same trip replaces the older one in the tray.
-        tag: note.tripId,
+        // A newer update for the same trip (or booking) replaces the older one in the tray.
+        tag: note.bookingId ?? note.tripId,
       },
     },
     apns: { payload: { aps: { sound: "default" } } },

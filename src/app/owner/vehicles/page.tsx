@@ -1,11 +1,12 @@
 "use client";
 
 import { collection, getDocs } from "firebase/firestore";
-import { Building2, ChevronRight, CircleCheck, Eye, FileText, Plus, X } from "lucide-react";
+import { Building2, ChevronRight, CircleCheck, Eye, FileText, IndianRupee, MapPin, Plus, Store, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
+import { checkListing, draftFrom, ListingFields, ListingSheet, type ListingErrors } from "@/components/booking/listing-fields";
 import { TruckArt } from "@/components/brand/illustrations";
 import { useOwnerData } from "@/components/data-providers";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { api, errorMessage } from "@/lib/api";
 import { normalizePlate, PLATE_RE, VEHICLE_DOC_TYPES, VEHICLE_TYPES } from "@/lib/constants";
 import fallbackCompanies from "@/lib/data/vehicle-companies.json";
 import { fb } from "@/lib/firebase/client";
-import { cx, fmtDateTime } from "@/lib/format";
+import { cx, fmtDateTime, fmtRupees } from "@/lib/format";
 import type { Vehicle, VehicleDocType, VehicleType } from "@/lib/types";
 import { openFile, safeFileName, saveWithRetry, uploadFile } from "@/lib/uploads";
 
@@ -63,6 +64,8 @@ export default function VehiclesPage() {
   const [type, setType] = useState<VehicleType | null>(null);
   const [company, setCompany] = useState<Option | null>(null);
   const [errors, setErrors] = useState<{ number?: string; type?: string; company?: string }>({});
+  const [listing, setListing] = useState(() => draftFrom(null));
+  const [listingErrors, setListingErrors] = useState<ListingErrors>({});
   const [busy, setBusy] = useState(false);
   const [documents, setDocuments] = useState<PendingVehicleDocument[]>([]);
   const [docOpen, setDocOpen] = useState(false);
@@ -79,18 +82,23 @@ export default function VehiclesPage() {
     if (!PLATE_RE.test(number)) found.number = "Enter a valid vehicle number like MH12AB1234";
     if (!type) found.type = "Choose a vehicle type";
     if (!company) found.company = "Choose a vehicle company";
+    const listed = checkListing(listing);
     setErrors(found);
-    if (Object.keys(found).length) return;
+    setListingErrors(listed.errors);
+    if (Object.keys(found).length || Object.keys(listed.errors).length) return;
 
     setBusy(true);
     try {
-      const created = await api<{ id: string }>("/api/vehicles", { body: { number, type, company: company!.value } });
+      const created = await api<{ id: string }>("/api/vehicles", {
+        body: { number, type, company: company!.value, ...(listing.enabled && listed.body ? { listing: listed.body } : {}) },
+      });
       toast.success(documents.length ? `${number} added. Uploading documents…` : `${number} added`, {
         icon: <CircleCheck className="h-4 w-4 text-emerald-600" />,
       });
       setNumber("");
       setType(null);
       setCompany(null);
+      setListing(draftFrom(null));
       // Documents need the vehicle ID, so they upload now, all at once, while the form is free again.
       const pending = documents;
       setDocuments([]);
@@ -209,6 +217,8 @@ export default function VehiclesPage() {
             )}
           </div>
 
+          <ListingFields value={listing} onChange={setListing} errors={listingErrors} onClearError={(k) => setListingErrors((x) => ({ ...x, [k]: undefined }))} />
+
           <Button type="submit" block loading={busy}>
             Save vehicle
           </Button>
@@ -252,7 +262,10 @@ export default function VehiclesPage() {
                       )}
                     </p>
                   </div>
-                  <span className="ml-auto rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{v.type}</span>
+                  <span className="ml-auto flex shrink-0 flex-col items-end gap-1">
+                    <span className="rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{v.type}</span>
+                    {v.listing?.enabled && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">Listed</span>}
+                  </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
                 </button>
               </StaggerItem>
@@ -281,6 +294,7 @@ function documentCount(v: Vehicle) {
 /** A registered vehicle's documents: view each one, and add more. */
 function VehicleDocumentsSheet({ vehicle, uploading, onClose }: { vehicle: Vehicle | null; uploading: number; onClose: () => void }) {
   const [adding, setAdding] = useState(false);
+  const [listing, setListing] = useState(false);
   const documents = [...(vehicle?.documents ?? [])].sort((a, b) => b.uploadedAt - a.uploadedAt);
 
   const view = async (path: string) => {
@@ -293,7 +307,8 @@ function VehicleDocumentsSheet({ vehicle, uploading, onClose }: { vehicle: Vehic
 
   return (
     <>
-      <Sheet open={Boolean(vehicle) && !adding} onClose={onClose} title={vehicle?.number ?? ""} description={vehicle ? `${vehicle.company} · ${vehicle.type}` : undefined}>
+      <Sheet open={Boolean(vehicle) && !adding && !listing} onClose={onClose} title={vehicle?.number ?? ""} description={vehicle ? `${vehicle.company} · ${vehicle.type}` : undefined}>
+        {vehicle && <ListingSummary vehicle={vehicle} onEdit={() => setListing(true)} />}
         <SectionTitle
           action={
             <Button size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>
@@ -333,6 +348,7 @@ function VehicleDocumentsSheet({ vehicle, uploading, onClose }: { vehicle: Vehic
           </ul>
         )}
       </Sheet>
+      {vehicle && listing && <ListingSheet key={vehicle.id} vehicle={vehicle} open onClose={() => setListing(false)} />}
       {vehicle && (
         <AddDocumentSheet
           types={VEHICLE_DOC_TYPES}
@@ -346,5 +362,36 @@ function VehicleDocumentsSheet({ vehicle, uploading, onClose }: { vehicle: Vehic
         />
       )}
     </>
+  );
+}
+
+/** Whether customers can find this vehicle, with its location and price, and a button to change it. */
+function ListingSummary({ vehicle, onEdit }: { vehicle: Vehicle; onEdit: () => void }) {
+  const l = vehicle.listing;
+  return (
+    <div className="mb-5 rounded-2xl border border-line p-3.5">
+      <div className="flex items-center gap-3">
+        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${l?.enabled ? "bg-emerald-100 text-emerald-700" : "bg-brand-50 text-brand-600"}`}>
+          <Store className="h-5 w-5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-ink">{l?.enabled ? "Listed for customers" : "Not listed for customers"}</p>
+          <p className="text-xs text-muted">{l?.enabled ? "Customers near it can book it" : "List it to get booking requests"}</p>
+        </div>
+        <Button size="sm" variant="secondary" onClick={onEdit}>
+          {l ? "Edit" : "List"}
+        </Button>
+      </div>
+      {l?.enabled && (
+        <div className="mt-3 space-y-1 border-t border-line pt-3 text-sm text-muted">
+          <p className="flex items-start gap-2">
+            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-500" /> <span className="min-w-0">{l.base.address}</span>
+          </p>
+          <p className="flex items-center gap-2">
+            <IndianRupee className="h-4 w-4 shrink-0 text-brand-500" /> {fmtRupees(l.ratePerKm)}/km{l.minFare ? ` · minimum ${fmtRupees(l.minFare)}` : ""}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

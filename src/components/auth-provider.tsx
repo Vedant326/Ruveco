@@ -28,7 +28,8 @@ export function useAuth() {
 
 /** Where a signed-in user belongs, based on how far through sign-up they are. */
 export function homeFor(profile: UserProfile | null) {
-  if (!profile?.role) return "/onboarding/role";
+  // New accounts start on the vehicle search (with driver and owner sign-up below it); booking makes them customers.
+  if (!profile?.role || profile.role === "customer") return "/book";
   // Accounts from before company names were unique confirm their company once.
   if (profile.role === "owner") return profile.companyId && profile.displayName ? "/owner" : "/onboarding/company";
   if (!profile.profileComplete) return "/onboarding/driver";

@@ -82,6 +82,25 @@ This key is optional. Without it the app uses the public OSRM demo server, which
 
 Nothing to set up. Map tiles come from OpenFreeMap and place search from Photon. Both are free and need no key.
 
+### Razorpay (owner listing plans)
+
+Owners buy weekly, monthly or yearly plans on the website (**Bookings > See plans**, page `/owner/plans`) so their vehicles stay listed for customers. Plans are sold on the website only: the Android app shows the plan status but never sells plans, because Google Play requires its own billing for anything bought inside an app.
+
+1. In the Razorpay dashboard, switch to **Test mode** (toggle at the top).
+2. **Account & Settings > API Keys > Generate key.** Copy the Key ID (`rzp_test_...`) and the Key Secret. The secret is shown once.
+3. **Account & Settings > Webhooks > Add new webhook:**
+   - URL: `https://<your-domain>/api/razorpay/webhook`
+   - Secret: make up a long random text and keep it; it goes in `RAZORPAY_WEBHOOK_SECRET`.
+   - Active events: `payment.captured`, `order.paid` and `payment.failed`.
+4. **Account & Settings > Payment capture:** set it to **Automatic**. With manual capture Razorpay refunds payments after a few days, but the plan would already be active.
+5. Put the three values in `.env.local` and in Vercel (step 8), then restart.
+
+The webhook gives the owner their plan even if they close the page during payment. Razorpay can only reach it on the deployed site, not on `localhost`; locally the plan starts from the browser's confirmation, which is enough for testing.
+
+Test payments: Razorpay's test mode shows test cards and a test UPI ID in its checkout, and no money moves. For live payments, repeat steps 2 to 5 in **Live mode** (after the account is activated) and replace the test values.
+
+Plan prices are in `LISTING_PLANS` in `src/lib/constants.ts`. Owners download a PDF receipt for each paid plan (website: **Plans and payments**; app: **Payment history**). The business details printed on it (registered name, address, GSTIN, contact email) are in `RECEIPT_ISSUER` in the same file.
+
 ## 5. Fill in `.env.local`
 
 ```bash
@@ -100,6 +119,9 @@ cp .env.example .env.local
 | `FIREBASE_CLIENT_EMAIL` | `client_email` from the service account JSON |
 | `FIREBASE_PRIVATE_KEY` | `private_key` from the JSON, in double quotes, keeping the `\n` characters |
 | `ORS_API_KEY` | your OpenRouteService key |
+| `RAZORPAY_KEY_ID` | Razorpay Key ID (`rzp_test_...` while testing) |
+| `RAZORPAY_KEY_SECRET` | Razorpay Key Secret |
+| `RAZORPAY_WEBHOOK_SECRET` | the secret you typed when adding the Razorpay webhook |
 
 Example of the private key line:
 

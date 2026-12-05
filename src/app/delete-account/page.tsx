@@ -14,7 +14,7 @@ export default function DeleteAccountPage() {
   return (
     <LegalPage
       title="Delete your Ruveco account"
-      updated="11 November 2026"
+      updated="19 November 2026"
       intro={
         <p>
           This page explains how to delete your account in the <strong>Ruveco</strong> app (Android and iOS) and on
@@ -66,9 +66,10 @@ export default function DeleteAccountPage() {
           <li>The location history recorded on your phone during trips.</li>
           <li>Your notifications and the devices registered for push notifications.</li>
           <li>
-            For owners: your company, vehicles and vehicle documents, and your trips with their documents, fuel bills and
-            tracking links. Your drivers&rsquo; accounts are not deleted, but they are no longer linked to your company.
+            For owners: your company, vehicles and vehicle documents, customer bookings, and your trips with their documents, fuel
+            bills and tracking links. Your drivers&rsquo; accounts are not deleted, but they are no longer linked to your company.
           </li>
+          <li>For customers: your booking requests.</li>
         </ul>
       </Section>
 
@@ -78,6 +79,14 @@ export default function DeleteAccountPage() {
             For drivers: trips you drove for a company stay in that company&rsquo;s records, because the owner needs them for their
             business accounts. Your name and phone number on those trips stay with the trip, but your verification photos and
             profile are deleted. Trips scheduled for you that have not started are cancelled, and the owner is told.
+          </li>
+          <li>
+            For customers: a trip that an owner already created from your booking stays in that owner&rsquo;s records, with the
+            name and phone number you gave for the delivery.
+          </li>
+          <li>
+            For owners: records and receipts of listing plans you paid for, because payment records must be kept for tax and
+            accounting, for as long as the law requires.
           </li>
           <li>Information we must keep by law, only for as long as the law requires.</li>
           <li>Copies in our backups, which are removed automatically within 30 days.</li>

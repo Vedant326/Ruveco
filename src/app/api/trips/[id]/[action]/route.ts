@@ -110,6 +110,12 @@ export const POST = handle(async (req: NextRequest, ctx: Ctx) => {
   }
 });
 
+/** The same news for the customer of a trip made from their booking. Opens their booking. */
+function customerNotes(trip: Trip, title: string, message: string): NotificationInput[] {
+  if (!trip.customerId || !trip.bookingId) return [];
+  return [{ userId: trip.customerId, tripId: trip.id, tripCode: trip.tripCode, bookingId: trip.bookingId, title, message }];
+}
+
 async function startTrip(trip: Trip) {
   const db = adminDb();
   const ref = db.doc(`trips/${trip.id}`);
@@ -132,14 +138,18 @@ async function startTrip(trip: Trip) {
       title: "Trip started",
       message: `Trip ${trip.tripCode} has started. Driver ${trip.driverName}, vehicle ${trip.vehicleNumber}`,
     };
+    const tripNotes = [
+      note,
+      ...customerNotes(trip, "Your vehicle is on the way", `Trip ${trip.tripCode} has started. Driver ${trip.driverName}, vehicle ${trip.vehicleNumber}.`),
+    ];
     await db.runTransaction(async (tx) => {
       const fresh = await tx.get(ref);
       if (fresh.get("status") !== "scheduled") throw new ApiError(409, "Only a scheduled trip can be started.");
       tx.update(ref, started);
-      addNotification(tx, note);
+      for (const n of tripNotes) addNotification(tx, n);
     });
     Object.assign(trip, started);
-    notes.push(note);
+    notes.push(...tripNotes);
   }
 
   await Promise.all([syncTripAccess(trip), syncTrackingToken(trip), sendPush(notes)]);
@@ -162,14 +172,15 @@ async function endTrip(trip: Trip) {
       title: "Trip completed",
       message: `Trip ${trip.tripCode} is completed. Driver ${trip.driverName}, vehicle ${trip.vehicleNumber}`,
     };
+    const tripNotes = [note, ...customerNotes(trip, "Delivery completed", `Trip ${trip.tripCode} is completed. Thank you for booking with Ruveco.`)];
     await db.runTransaction(async (tx) => {
       const fresh = await tx.get(ref);
       if (fresh.get("status") !== "in_progress") throw new ApiError(409, "Only a trip in progress can be ended.");
       tx.update(ref, ended);
-      addNotification(tx, note);
+      for (const n of tripNotes) addNotification(tx, n);
     });
     Object.assign(trip, ended);
-    notes.push(note);
+    notes.push(...tripNotes);
   }
 
   // Closing access stops any further GPS writes for this trip.
@@ -188,14 +199,18 @@ async function cancelTrip(trip: Trip, reason: string) {
     title: "Trip cancelled",
     message: `Trip ${trip.tripCode} was cancelled by ${trip.companyName || "the owner"}.`,
   };
+  const tripNotes = [
+    note,
+    ...customerNotes(trip, "Booking cancelled", `${trip.companyName || "The owner"} cancelled trip ${trip.tripCode}: ${reason}`),
+  ];
   await db.runTransaction(async (tx) => {
     const fresh = await tx.get(ref);
     if (fresh.get("status") !== "scheduled") throw new ApiError(409, "Only a scheduled trip can be cancelled.");
     tx.update(ref, { status: "cancelled", cancelReason: reason, cancelledAt: Date.now() });
-    addNotification(tx, note);
+    for (const n of tripNotes) addNotification(tx, n);
   });
 
-  await Promise.all([syncTripAccess({ ...trip, status: "cancelled" }), sendPush([note])]);
+  await Promise.all([syncTripAccess({ ...trip, status: "cancelled" }), sendPush(tripNotes)]);
   return { status: "cancelled" };
 }
 

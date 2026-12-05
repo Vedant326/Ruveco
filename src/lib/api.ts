@@ -30,6 +30,30 @@ export async function api<T = { ok: true }>(path: string, options: { method?: st
   return data as T;
 }
 
+/** Downloads a file from one of our API routes (signed in) and saves it as [filename]. */
+export async function apiDownload(path: string, filename: string) {
+  const token = await fb().auth.currentUser?.getIdToken();
+  let res: Response;
+  try {
+    res = await fetch(path, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    throw new ApiClientError(0, "No internet connection. Please try again.");
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new ApiClientError(res.status, data.error ?? "Something went wrong. Please try again.");
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Revoked a little later: some browsers still read the file after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 export function errorMessage(err: unknown) {
   return err instanceof Error ? err.message : "Something went wrong. Please try again.";
 }

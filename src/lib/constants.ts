@@ -1,4 +1,4 @@
-import type { DocType, TripStatus, VehicleDocType, VehicleType } from "./types";
+import type { BookingStatus, DocType, PlanId, TripStatus, VehicleDocType, VehicleType } from "./types";
 
 export const VEHICLE_TYPES: { value: VehicleType; label: string; range: string }[] = [
   { value: "LCV", label: "LCV", range: "up to 7.5 ton" },
@@ -33,7 +33,47 @@ export const STATUS_META: Record<TripStatus, { label: string; className: string;
   cancelled: { label: "Cancelled", className: "bg-rose-100 text-rose-700", dot: "bg-rose-500" },
 };
 
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const BOOKING_STATUS_META: Record<BookingStatus, { label: string; className: string }> = {
+  requested: { label: "Waiting for owner", className: "bg-amber-100 text-amber-800" },
+  accepted: { label: "Accepted", className: "bg-emerald-100 text-emerald-700" },
+  rejected: { label: "Not accepted", className: "bg-rose-100 text-rose-700" },
+  cancelled: { label: "Cancelled", className: "bg-slate-100 text-slate-700" },
+  expired: { label: "Expired", className: "bg-slate-100 text-slate-700" },
+};
+
+/** Customers see listed vehicles whose base is within this distance of their pickup. */
+export const SEARCH_RADIUS_KM = 50;
+/** Customer bookings an owner can accept before a listing plan is needed. */
+export const FREE_BOOKINGS = 2;
+/** Requests a customer can have waiting for an owner's answer at once. */
+export const MAX_OPEN_BOOKINGS = 5;
+
+/**
+ * Owner listing plans, bought on the website with Razorpay. `price` is in ₹, charged as shown
+ * (the server works out the amount from here, never from the browser).
+ * PLACEHOLDER PRICES: confirm with the client before going live.
+ */
+export const LISTING_PLANS: { id: PlanId; label: string; days: number; price: number }[] = [
+  { id: "weekly", label: "Weekly", days: 7, price: 199 },
+  { id: "monthly", label: "Monthly", days: 30, price: 599 },
+  { id: "yearly", label: "Yearly", days: 365, price: 4999 },
+];
+
+/**
+ * Who issues the plan receipts (PDF). Fill `operator`, `address` and `gstin` with the registered
+ * business's details from the Razorpay KYC; empty values are left off the receipt. With a GSTIN
+ * the receipt also needs GST worked out, so it stays a payment receipt, not a tax invoice, until then.
+ */
+export const RECEIPT_ISSUER = {
+  brand: "Ruveco",
+  operator: "",
+  address: "",
+  gstin: "",
+  email: "vedant.pawar@ruveco.com",
+  website: "www.ruveco.com",
+};
+
+export const MAX_FILE_BYTES =10 * 1024 * 1024;
 export const ALLOWED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png"];
 
 export const GPS_INTERVAL_MS = 15_000;

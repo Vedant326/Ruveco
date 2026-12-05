@@ -13,11 +13,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Wraps a route handler so thrown errors become JSON responses. */
+/** Wraps a route handler so thrown errors become JSON responses. A returned Response (a file) is sent as is. */
 export function handle<C>(fn: (req: NextRequest, ctx: C) => Promise<unknown>) {
   return async (req: NextRequest, ctx: C) => {
     try {
       const data = await fn(req, ctx);
+      if (data instanceof Response) return data;
       return NextResponse.json(data ?? { ok: true });
     } catch (err) {
       // Let Next.js handle its own control-flow errors (for example the prerender bail-out).
@@ -70,7 +71,7 @@ export async function requireRole(req: NextRequest, role: Role) {
   const session = await requireSession(req);
   const profile = await loadProfile(session.uid);
   if (!profile || profile.role !== role) {
-    throw new ApiError(403, role === "owner" ? "Only owners can do this." : "Only drivers can do this.");
+    throw new ApiError(403, role === "owner" ? "Only owners can do this." : role === "driver" ? "Only drivers can do this." : "Only customers can do this.");
   }
   return { session, profile };
 }

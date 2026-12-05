@@ -1,4 +1,4 @@
-export type Role = "owner" | "driver";
+export type Role = "owner" | "driver" | "customer";
 export type TripStatus = "scheduled" | "in_progress" | "completed" | "cancelled";
 export type VehicleType = "LCV" | "MCV" | "HCV";
 export type DocType = "eway" | "gst" | "other";
@@ -20,11 +20,50 @@ export interface UserProfile {
   companyName: string | null;
   /** Key of the `companies` document. Missing on accounts from before company names were unique. */
   companyId?: string | null;
-  /** Owners only, optional. */
+  /** Owners and customers, optional. */
   address?: string | null;
   profileComplete: boolean;
+  /** Owners: the paid plan that shows their vehicles to customers. Set by the server only. */
+  listingPlan?: ListingPlan | null;
+  /** Owners: customer bookings accepted while on the free start (see FREE_BOOKINGS). */
+  freeBookingsUsed?: number;
   createdAt: number;
 }
+
+export type PlanId = "weekly" | "monthly" | "yearly";
+
+export interface ListingPlan {
+  id: PlanId;
+  activeUntil: number;
+}
+
+/**
+ * One plan purchase, keyed by its Razorpay order ID. Written by the server only; kept after an
+ * account is deleted, as payment records must be kept by law.
+ */
+export interface PlanPayment {
+  id: string;
+  ownerId: string;
+  planId: PlanId;
+  /** Paise, as charged by Razorpay. */
+  amount: number;
+  currency: "INR";
+  status: "created" | "paid" | "failed";
+  paymentId: string | null;
+  createdAt: number;
+  paidAt: number | null;
+  /** When the plan bought with this payment ends. */
+  activeUntil: number | null;
+  /** When it starts: the payment time, or the end of the plan that was running then. Set when paid. */
+  startsAt?: number;
+  /** Receipt number (RVP-00001), numbered in payment order. Set when paid. */
+  receiptNo?: string;
+  /** How it was paid, for the receipt ("Card ending 1111", "UPI", ...). Looked up from Razorpay the first time a receipt is made. */
+  method?: string | null;
+}
+
+/** A paid plan as shown in the payment history (website and app). */
+export type PlanReceipt = Pick<PlanPayment, "id" | "planId" | "amount" | "currency" | "paymentId" | "paidAt" | "activeUntil" | "startsAt" | "receiptNo" | "method">;
 
 export interface Vehicle {
   id: string;
@@ -34,7 +73,22 @@ export interface Vehicle {
   company: string;
   /** Missing on vehicles added before vehicle documents existed. */
   documents?: VehicleDocument[];
+  /** Shown to customers looking for a vehicle. Missing until the owner lists it. */
+  listing?: VehicleListing;
   createdAt: number;
+}
+
+export interface VehicleListing {
+  enabled: boolean;
+  /** Random ID that customers book by, so the vehicle number stays hidden from them. */
+  id: string;
+  /** Where the vehicle usually waits; customers near it are shown the vehicle. */
+  base: Place;
+  /** ₹ per km, from pickup to drop. */
+  ratePerKm: number;
+  /** ₹, the lowest price for any trip. */
+  minFare: number;
+  updatedAt: number;
 }
 
 export interface VehicleDocument {
@@ -120,7 +174,72 @@ export interface Trip {
   privateViewers?: string[];
   /** Given after the trip is completed, once by each side. Each side sees the other's. */
   feedback?: { owner?: TripFeedback; driver?: TripFeedback };
+  /** Trips made from a customer's booking: the customer, who is told when it starts and ends. */
+  customerId?: string | null;
+  bookingId?: string | null;
   createdAt: number;
+}
+
+export type BookingStatus = "requested" | "accepted" | "rejected" | "cancelled" | "expired";
+
+/** A customer's request for a listed vehicle. Read through the API only, never from the client. */
+export interface Booking {
+  id: string;
+  status: BookingStatus;
+  customerId: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail: string | null;
+  customerAddress: string | null;
+  ownerId: string;
+  vehicleId: string;
+  vehicleNumber: string;
+  vehicleType: VehicleType;
+  listingId: string;
+  pickup: Place;
+  drop: Place;
+  pickupAt: number;
+  /** What the customer is sending, in their words. */
+  load: string;
+  distanceKm: number;
+  durationMin: number;
+  ratePerKm: number;
+  minFare: number;
+  /** ₹, the price shown when booking: distance × rate, at least the minimum fare. */
+  price: number;
+  /** Shown to the customer once the owner accepts. */
+  contact: BookingContact | null;
+  rejectReason: string | null;
+  tripId: string | null;
+  tripCode: string | null;
+  createdAt: number;
+  respondedAt: number | null;
+}
+
+export interface BookingContact {
+  companyName: string;
+  ownerName: string;
+  ownerPhone: string;
+  vehicleNumber: string;
+  vehicleCompany: string;
+}
+
+/** What a customer sees of their booking: no owner or vehicle details until it is accepted. */
+export type CustomerBooking = Omit<Booking, "ownerId" | "vehicleId" | "vehicleNumber" | "listingId"> & {
+  trip: { status: TripStatus; driverName: string; driverPhone: string } | null;
+};
+
+/** A listed vehicle in a customer's search: the price only, nothing that identifies it. */
+export interface VehicleOffer {
+  listingId: string;
+  vehicleType: VehicleType;
+  /** Straight-line km from the vehicle's base to the pickup. */
+  awayKm: number;
+  /** Rough minutes for the vehicle to reach the pickup. */
+  arrivesInMin: number;
+  ratePerKm: number;
+  minFare: number;
+  price: number;
 }
 
 export interface FuelEntry {
@@ -149,6 +268,8 @@ export interface AppNotification {
   userId: string;
   tripId: string;
   tripCode: string;
+  /** Booking notifications open the booking instead of a trip. */
+  bookingId?: string;
   message: string;
   readAt: number | null;
   createdAt: number;

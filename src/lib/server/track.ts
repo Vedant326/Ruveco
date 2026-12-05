@@ -95,3 +95,33 @@ export async function buildTrackResponse(token: string, full: boolean): Promise<
 
   return body;
 }
+
+/**
+ * Tracking data for a trip the viewer is already allowed to see (private link, customer booking).
+ * Before the trip starts there is no tracking token yet: then the planned route and the delivery
+ * details, with no position.
+ */
+export async function tripTrackResponse(trip: Trip, full: boolean): Promise<TrackResponse | null> {
+  if (trip.trackingToken) return buildTrackResponse(trip.trackingToken, full);
+
+  const body: TrackResponse = {
+    valid: true,
+    status: trip.status,
+    source: trip.source,
+    destination: trip.destination,
+    latest: null,
+    eta: null,
+    startedAt: null,
+    completedAt: null,
+    serverTime: Date.now(),
+  };
+  if (full) {
+    const flat = ((await adminDb().doc(`tripRoutes/${trip.id}`).get()).get("coords") as number[] | undefined) ?? [];
+    const route: LngLat[] = [];
+    for (let i = 0; i + 1 < flat.length; i += 2) route.push([flat[i], flat[i + 1]]);
+    body.route = route;
+    body.path = [];
+    body.details = trackDetails(trip);
+  }
+  return body;
+}

@@ -9,8 +9,10 @@ import { addNotification, syncTripAccess, type NotificationInput } from "./trips
  * - Everyone: profile, sign-in account, notifications, registered devices.
  * - Drivers: license and face photos, and the GPS history of trips they drove. Their trips stay in the
  *   company's records; scheduled ones are cancelled so the owner can reassign them.
- * - Owners: company, vehicles with documents, and all their trips with documents, routes, GPS and links.
- *   Their drivers' accounts stay, unlinked from the company (the app then asks them to pick a company).
+ * - Owners: company, vehicles with documents, customer bookings, and all their trips with documents,
+ *   routes, GPS and links. Their drivers' accounts stay, unlinked from the company (the app then asks
+ *   them to pick a company).
+ * - Customers: their bookings. Trips an owner already made from them stay in the owner's records.
  *
  * Every step is a delete or an unlink, so if anything fails the request can simply be sent again.
  * The sign-in account is removed last for that reason.
@@ -109,12 +111,13 @@ async function deleteOwnedTrips(trips: QueryDocumentSnapshot[]) {
 /** An owner's company and vehicles. Their drivers are unlinked, not deleted. */
 async function deleteOwnerFleet(uid: string) {
   const db = adminDb();
-  const [companies, vehicles, drivers] = await Promise.all([
+  const [companies, vehicles, drivers, bookings] = await Promise.all([
     db.collection("companies").where("ownerId", "==", uid).get(),
     db.collection("vehicles").where("ownerId", "==", uid).get(),
     db.collection("drivers").where("ownerId", "==", uid).get(),
+    db.collection("bookings").where("ownerId", "==", uid).get(),
   ]);
-  if (companies.empty && vehicles.empty && drivers.empty) return;
+  if (companies.empty && vehicles.empty && drivers.empty && bookings.empty) return;
 
   const writer = db.bulkWriter();
   const unlink = { companyId: FieldValue.delete(), companyName: FieldValue.delete() };
@@ -124,7 +127,7 @@ async function deleteOwnerFleet(uid: string) {
     // set+merge, so a driver without a users record (should not happen) cannot fail the whole request.
     ops.push(writer.set(db.doc(`users/${d.id}`), unlink, { merge: true }));
   }
-  for (const d of [...companies.docs, ...vehicles.docs]) ops.push(writer.delete(d.ref));
+  for (const d of [...companies.docs, ...vehicles.docs, ...bookings.docs]) ops.push(writer.delete(d.ref));
   await writer.close();
   await Promise.all(ops);
   await adminBucket().deleteFiles({ prefix: `vehicles/${uid}/` });
@@ -133,14 +136,16 @@ async function deleteOwnerFleet(uid: string) {
 /** Everything that belongs to the person themselves. */
 async function deletePersonalData(uid: string) {
   const db = adminDb();
-  const [notifications, devices] = await Promise.all([
+  const [notifications, devices, bookings] = await Promise.all([
     db.collection("notifications").where("userId", "==", uid).get(),
     db.collection("devices").where("uid", "==", uid).get(),
+    db.collection("bookings").where("customerId", "==", uid).get(),
   ]);
   await adminBucket().deleteFiles({ prefix: `drivers/${uid}/` });
   await deleteDocs([
     ...notifications.docs.map((d) => d.ref),
     ...devices.docs.map((d) => d.ref),
+    ...bookings.docs.map((d) => d.ref),
     db.doc(`drivers/${uid}`),
     db.doc(`users/${uid}`),
   ]);

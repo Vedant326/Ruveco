@@ -14,10 +14,11 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="11 November 2026"
+      updated="19 November 2026"
       intro={
         <p>
-          Ruveco helps transport companies create trips, assign drivers and track deliveries live. This policy explains what
+          Ruveco helps transport companies create trips, assign drivers and track deliveries live, and helps customers book
+          vehicles from them. This policy explains what
           information the Ruveco website (www.ruveco.com) and the Ruveco Android and iOS apps collect, why we need it, who can
           see it, and how you can have it deleted. In this policy, &ldquo;Ruveco&rdquo;, &ldquo;we&rdquo; and &ldquo;us&rdquo; mean the
           team that runs the service.
@@ -27,7 +28,8 @@ export default function PrivacyPage() {
       <Section title="1. Information we collect">
         <p>
           <strong>Account details.</strong> Your phone number (when you sign in with an OTP) or your Google account email, your
-          name, whether you are an owner or a driver, and your company name. Owners may also add a business address.
+          name, whether you are an owner, a driver or a customer, and your company name. Owners and customers may also add an
+          address, and customers may add an email address.
         </p>
         <p>
           <strong>Driver verification.</strong> Drivers give their driving license number, a photo of their license and a face
@@ -44,6 +46,17 @@ export default function PrivacyPage() {
           <strong>Trip details.</strong> Pickup and drop addresses, dates and times, the vehicle, the receiver&rsquo;s name and
           phone number, the goods list, documents such as e-way bills and GST invoices, fuel entries with bill photos, payment
           amounts entered by the owner, and ratings and comments given after a trip.
+        </p>
+        <p>
+          <strong>Bookings.</strong> When a customer books a vehicle: the pickup and drop places, the pickup time, a description
+          of the load and the price shown. When an owner lists a vehicle for customers: where the vehicle usually waits, its price
+          per km and its minimum fare.
+        </p>
+        <p>
+          <strong>Plan payments.</strong> When an owner buys a listing plan on the website, the payment is made through Razorpay.
+          We keep the plan, the amount, the date, Razorpay&rsquo;s order and payment IDs, and how it was paid for the receipt (for
+          example &ldquo;UPI&rdquo;, the bank&rsquo;s name, or a card&rsquo;s network and last four digits). We never see or store
+          full card numbers, UPI IDs or bank account details; Razorpay handles those.
         </p>
         <p>
           <strong>Vehicle details.</strong> Vehicle number, type and make, and documents owners upload, such as RC, insurance,
@@ -65,7 +78,8 @@ export default function PrivacyPage() {
           <li>To sign you in and keep your account secure.</li>
           <li>To link drivers to the company they work for and let owners manage vehicles and trips.</li>
           <li>To show the vehicle&rsquo;s live position, route and estimated arrival to the owner and the receiver.</li>
-          <li>To send notifications about trips, such as when a trip is assigned, started or completed.</li>
+          <li>To show listed vehicles and their prices to customers, and to pass booking requests and answers between customers and owners.</li>
+          <li>To send notifications about trips and bookings, such as when a trip is assigned, started or completed, or a booking is accepted.</li>
           <li>To keep trip records such as documents, fuel and payments for the owner&rsquo;s business.</li>
           <li>To prevent misuse of the service and to fix problems.</li>
         </ul>
@@ -81,6 +95,13 @@ export default function PrivacyPage() {
             <strong>Drivers</strong> can see the trips assigned to them and the trip&rsquo;s documents.
           </li>
           <li>
+            <strong>Customers and vehicle owners.</strong> When a customer sends a booking request, the vehicle&rsquo;s owner sees
+            the customer&rsquo;s name, phone number, email and address (if given) and the booking details. Before the owner
+            accepts, the customer sees only the vehicle&rsquo;s type, price and rough distance. After the owner accepts, the
+            customer sees the owner&rsquo;s name, phone number and company, the vehicle number, the driver&rsquo;s name and phone
+            number, and the vehicle&rsquo;s live location during the trip.
+          </li>
+          <li>
             <strong>People with a tracking link.</strong> When an owner shares a trip&rsquo;s tracking link, anyone with that link
             can see the company name, the driver&rsquo;s name and phone number, the vehicle number and type, the goods, the pickup
             and drop points, and the vehicle&rsquo;s live location while the trip is running. A <em>private</em> tracking link only
@@ -88,7 +109,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Service providers</strong> that run parts of Ruveco for us: Google Firebase (sign-in, database, file storage
-            and notifications) and our hosting provider. To search addresses and draw routes, we send addresses or map coordinates,
+            and notifications), our hosting provider, and Razorpay for plan payments (it receives the owner&rsquo;s name, email
+            and phone number to show in its payment window). To search addresses and draw routes, we send addresses or map coordinates,
             not your name or phone number, to OpenStreetMap-based services (Photon, OSRM and openrouteservice).
           </li>
           <li>
@@ -131,7 +153,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="7. Children">
-        <p>Ruveco is a business tool for transport companies and their drivers. It is not meant for anyone under 18.</p>
+        <p>Ruveco is for transport companies, their drivers, and businesses and people booking vehicles. It is not meant for anyone under 18.</p>
       </Section>
 
       <Section title="8. Changes to this policy">

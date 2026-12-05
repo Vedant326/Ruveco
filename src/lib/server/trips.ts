@@ -17,6 +17,8 @@ export interface NotificationInput {
   /** Short heading for the phone notification, for example "Trip started". */
   title: string;
   message: string;
+  /** Booking notifications open the booking (tripId and tripCode are then empty until a trip exists). */
+  bookingId?: string;
 }
 
 /**

@@ -1,7 +1,6 @@
 "use client";
 
-import { Check, History, House, ListChecks, LogOut, Plus, Truck, User } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { Check, ClipboardList, History, House, ListChecks, LogOut, Plus, Search, Truck, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { AppShell, type NavItem } from "./app-shell";
 import { useAuth } from "./auth-provider";
@@ -16,6 +15,7 @@ const OWNER_NAV: NavItem[] = [
   { href: "/owner/trips", label: "Trips", icon: ListChecks },
   { href: "/owner/trips/new", label: "Create Trip", shortLabel: "Create", icon: Plus },
   { href: "/owner/vehicles", label: "Vehicles", icon: Truck },
+  { href: "/owner/bookings", label: "Bookings", icon: ClipboardList },
 ];
 
 const DRIVER_NAV: NavItem[] = [
@@ -24,11 +24,16 @@ const DRIVER_NAV: NavItem[] = [
   { href: "/driver/profile", label: "Profile", icon: User },
 ];
 
+const CUSTOMER_NAV: NavItem[] = [
+  { href: "/book", label: "Find vehicle", shortLabel: "Find", icon: Search, exact: true },
+  { href: "/book/bookings", label: "My bookings", shortLabel: "Bookings", icon: ClipboardList },
+];
+
 export function OwnerShell({ children }: { children: ReactNode }) {
   return (
     <Gate area="member">
       <OwnerDataProvider>
-        <AppShell nav={OWNER_NAV} tripHref={(id) => `/owner/trips/${id}`}>
+        <AppShell nav={OWNER_NAV} tripHref={(id) => `/owner/trips/${id}`} bookingHref={(id) => `/owner/bookings/${id}`}>
           {children}
         </AppShell>
       </OwnerDataProvider>
@@ -48,14 +53,23 @@ export function DriverShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** The three sign-up steps, with the current one worked out from the URL. */
+/** Customers, and new accounts that have not chosen a role yet (they can book or sign up to work). */
+export function CustomerShell({ children }: { children: ReactNode }) {
+  return (
+    <Gate area="member">
+      <AppShell nav={CUSTOMER_NAV} tripHref={() => "/book/bookings"} bookingHref={(id) => `/book/bookings/${id}`}>
+        {children}
+      </AppShell>
+    </Gate>
+  );
+}
+
+/** The three sign-up steps. The role is chosen on the vehicle search page, so onboarding is always step 2. */
 function useOnboardingSteps() {
   const { profile } = useAuth();
-  const pathname = usePathname();
   const detail = profile?.role === "owner" ? "Company name" : profile?.role === "driver" ? "Driver profile" : "Your details";
   const steps = ["Choose your role", detail, "Start using Ruveco"];
-  const current = pathname.startsWith("/onboarding/role") ? 0 : 1;
-  return { steps, current };
+  return { steps, current: 1 };
 }
 
 function StepList({ steps, current }: { steps: string[]; current: number }) {
