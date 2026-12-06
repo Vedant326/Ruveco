@@ -1,5 +1,6 @@
 import { FieldValue, type DocumentReference, type QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { adminAuth, adminBucket, adminDb, adminRtdb } from "@/lib/firebase/admin";
+import { clearDriverMode } from "./driver-mode";
 import { ApiError, loadProfile } from "./http";
 import { sendPush } from "./push";
 import { addNotification, syncTripAccess, type NotificationInput } from "./trips";
@@ -29,6 +30,7 @@ export async function deleteAccount(uid: string) {
   if ([...ownedTrips.docs, ...drivenTrips.docs].some((d) => d.get("status") === "in_progress")) {
     throw new ApiError(409, "A trip is still in progress. End it before deleting your account.");
   }
+  if (profile?.driverMode) await clearDriverMode(uid);
 
   await cancelDriverScheduledTrips(drivenTrips.docs.filter((d) => d.get("ownerId") !== uid));
   await deleteDriverLocationHistory(drivenTrips.docs.map((d) => d.id));
@@ -125,7 +127,9 @@ async function deleteOwnerFleet(uid: string) {
   for (const d of drivers.docs) {
     ops.push(writer.update(d.ref, { ...unlink, ownerId: FieldValue.delete(), updatedAt: Date.now() }));
     // set+merge, so a driver without a users record (should not happen) cannot fail the whole request.
-    ops.push(writer.set(db.doc(`users/${d.id}`), unlink, { merge: true }));
+    // Their Driver Mode was with one of these vehicles, so it ends too.
+    ops.push(writer.set(db.doc(`users/${d.id}`), { ...unlink, driverMode: FieldValue.delete() }, { merge: true }));
+    ops.push(adminRtdb().ref(`driverMode/${d.id}`).remove());
   }
   for (const d of [...companies.docs, ...vehicles.docs, ...bookings.docs]) ops.push(writer.delete(d.ref));
   await writer.close();

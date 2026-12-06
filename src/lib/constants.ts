@@ -43,6 +43,11 @@ export const BOOKING_STATUS_META: Record<BookingStatus, { label: string; classNa
 
 /** Customers see listed vehicles whose base is within this distance of their pickup. */
 export const SEARCH_RADIUS_KM = 50;
+/**
+ * Driver Mode: a vehicle's live position (sent about once a minute) is used in search only if it is
+ * newer than this; otherwise the vehicle shows at its usual base, as without Driver Mode.
+ */
+export const DRIVER_MODE_FRESH_MS = 10 * 60_000;
 /** Customer bookings an owner can accept before a listing plan is needed. */
 export const FREE_BOOKINGS = 2;
 /** Requests a customer can have waiting for an owner's answer at once. */

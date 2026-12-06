@@ -5,6 +5,7 @@ import { BadgeCheck, LogOut } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
+import { DriverModeCard } from "@/components/driver-mode-card";
 import { Button } from "@/components/ui/button";
 import { Card, Detail, SkeletonList } from "@/components/ui/misc";
 import { fb } from "@/lib/firebase/client";
@@ -50,6 +51,7 @@ export default function DriverProfileViewPage() {
               </p>
             </div>
           </Card>
+          <DriverModeCard />
           <Card>
             <dl className="grid gap-4 sm:grid-cols-2">
               <Detail label="Driving license number">{driver.licenseNumber}</Detail>

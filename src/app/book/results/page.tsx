@@ -145,7 +145,17 @@ function OfferCard({ offer, distanceKm, onBook }: { offer: VehicleOffer; distanc
         <span className="rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{offer.vehicleType}</span>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+        {/* Driver Mode on: the distance is from where the vehicle is right now. */}
+        {offer.live && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inset-0 rounded-full bg-emerald-400 animate-ring" />
+              <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
+            </span>
+            Live
+          </span>
+        )}
         <span className="inline-flex items-center gap-1.5">
           <Truck className="h-4 w-4 text-brand-500" /> {fmtKm(offer.awayKm)} from pickup
         </span>

@@ -27,6 +27,11 @@ export interface UserProfile {
   listingPlan?: ListingPlan | null;
   /** Owners: customer bookings accepted while on the free start (see FREE_BOOKINGS). */
   freeBookingsUsed?: number;
+  /**
+   * Driver Mode is on (drivers, and owners who drive): the app shares this person's position about
+   * once a minute, so customers find [vehicleId] where it really is. Set by the server only.
+   */
+  driverMode?: { vehicleId: string; vehicleNumber: string; since: number } | null;
   createdAt: number;
 }
 
@@ -75,6 +80,10 @@ export interface Vehicle {
   documents?: VehicleDocument[];
   /** Shown to customers looking for a vehicle. Missing until the owner lists it. */
   listing?: VehicleListing;
+  /** The owner drives this vehicle: trips with it are assigned to the owner by default, who starts them. */
+  ownerDrives?: boolean;
+  /** Who has Driver Mode on with this vehicle (a driver, or the owner). Set by the server only. */
+  driverMode?: { uid: string; name: string; since: number } | null;
   createdAt: number;
 }
 
@@ -233,8 +242,10 @@ export type CustomerBooking = Omit<Booking, "ownerId" | "vehicleId" | "vehicleNu
 export interface VehicleOffer {
   listingId: string;
   vehicleType: VehicleType;
-  /** Straight-line km from the vehicle's base to the pickup. */
+  /** Straight-line km from the vehicle to the pickup: from where it is now when [live] (whole km), else from its base. */
   awayKm: number;
+  /** Driver Mode is on and [awayKm] is from the vehicle's current position. */
+  live?: boolean;
   /** Rough minutes for the vehicle to reach the pickup. */
   arrivesInMin: number;
   ratePerKm: number;

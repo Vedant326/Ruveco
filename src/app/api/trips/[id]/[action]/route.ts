@@ -110,6 +110,11 @@ export const POST = handle(async (req: NextRequest, ctx: Ctx) => {
   }
 });
 
+/** The owner drives this trip themselves (a vehicle they drive), so nobody else is told about their own actions. */
+function ownerDrives(trip: Trip) {
+  return trip.driverId === trip.ownerId;
+}
+
 /** The same news for the customer of a trip made from their booking. Opens their booking. */
 function customerNotes(trip: Trip, title: string, message: string): NotificationInput[] {
   if (!trip.customerId || !trip.bookingId) return [];
@@ -139,7 +144,7 @@ async function startTrip(trip: Trip) {
       message: `Trip ${trip.tripCode} has started. Driver ${trip.driverName}, vehicle ${trip.vehicleNumber}`,
     };
     const tripNotes = [
-      note,
+      ...(ownerDrives(trip) ? [] : [note]),
       ...customerNotes(trip, "Your vehicle is on the way", `Trip ${trip.tripCode} has started. Driver ${trip.driverName}, vehicle ${trip.vehicleNumber}.`),
     ];
     await db.runTransaction(async (tx) => {
@@ -172,7 +177,10 @@ async function endTrip(trip: Trip) {
       title: "Trip completed",
       message: `Trip ${trip.tripCode} is completed. Driver ${trip.driverName}, vehicle ${trip.vehicleNumber}`,
     };
-    const tripNotes = [note, ...customerNotes(trip, "Delivery completed", `Trip ${trip.tripCode} is completed. Thank you for booking with Ruveco.`)];
+    const tripNotes = [
+      ...(ownerDrives(trip) ? [] : [note]),
+      ...customerNotes(trip, "Delivery completed", `Trip ${trip.tripCode} is completed. Thank you for booking with Ruveco.`),
+    ];
     await db.runTransaction(async (tx) => {
       const fresh = await tx.get(ref);
       if (fresh.get("status") !== "in_progress") throw new ApiError(409, "Only a trip in progress can be ended.");
@@ -200,7 +208,7 @@ async function cancelTrip(trip: Trip, reason: string) {
     message: `Trip ${trip.tripCode} was cancelled by ${trip.companyName || "the owner"}.`,
   };
   const tripNotes = [
-    note,
+    ...(ownerDrives(trip) ? [] : [note]),
     ...customerNotes(trip, "Booking cancelled", `${trip.companyName || "The owner"} cancelled trip ${trip.tripCode}: ${reason}`),
   ];
   await db.runTransaction(async (tx) => {
@@ -260,6 +268,7 @@ async function addDocument(trip: Trip, session: Session, input: z.infer<typeof d
 /** Rating and comment after a completed trip. Each side gives it once, and the other side is told. */
 async function addFeedback(trip: Trip, session: Session, side: "owner" | "driver", input: z.infer<typeof feedbackSchema>) {
   if (trip.status !== "completed") throw new ApiError(409, "Feedback can be given after the trip is completed.");
+  if (ownerDrives(trip)) throw new ApiError(409, "There is no feedback for a trip you drove yourself.");
 
   const db = adminDb();
   const ref = db.doc(`trips/${trip.id}`);

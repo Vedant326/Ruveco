@@ -1,14 +1,16 @@
 "use client";
 
-import { Ban, Navigation, Phone, User } from "lucide-react";
+import { Ban, Navigation, Phone, User, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
+import { useAuth } from "@/components/auth-provider";
 import { TruckArt } from "@/components/brand/illustrations";
 import { useOwnerData } from "@/components/data-providers";
 import { DocumentsCard } from "@/components/trip/documents";
+import { EndTrip, SharingStatus, StartTrip } from "@/components/trip/drive-controls";
 import { FeedbackCard } from "@/components/trip/feedback-card";
 import { FuelCard } from "@/components/trip/fuel-card";
 import { GoodsCard } from "@/components/trip/goods-card";
@@ -79,7 +81,8 @@ function CancelTrip({ trip }: { trip: Trip }) {
 
 export default function OwnerTripPage() {
   const { id } = useParams<{ id: string }>();
-  const { trips } = useOwnerData();
+  const { user } = useAuth();
+  const { trips, drivingTrip, tracker } = useOwnerData();
   const trip = trips.items.find((t) => t.id === id);
 
   if (trips.loading) return <SkeletonList rows={4} />;
@@ -101,6 +104,8 @@ export default function OwnerTripPage() {
   }
 
   const open = trip.status === "scheduled" || trip.status === "in_progress";
+  // A vehicle the owner drives: the owner starts, shares location and ends this trip, like a driver.
+  const drives = trip.driverId === user?.uid;
 
   return (
     <div className="space-y-4">
@@ -121,7 +126,9 @@ export default function OwnerTripPage() {
         </FadeIn>
       )}
 
-      {trip.status === "completed" && <FeedbackCard trip={trip} side="owner" />}
+      {drives && trip.status === "in_progress" && <SharingStatus trip={trip} tracker={tracker} />}
+
+      {trip.status === "completed" && !drives && <FeedbackCard trip={trip} side="owner" />}
 
       {trip.status !== "cancelled" && <LiveMap trip={trip} className="h-64 sm:h-80" />}
 
@@ -140,18 +147,30 @@ export default function OwnerTripPage() {
             </p>
           </div>
         </div>
-        <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-700 text-white">
-            <User className="h-5 w-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-ink">{trip.driverName}</p>
-            <p className="text-sm text-muted">{fmtPhone(trip.driverPhone)}</p>
+        {drives ? (
+          <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700">
+              <UserCheck className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-ink">You drive this trip</p>
+              <p className="text-sm text-muted">{trip.status === "scheduled" ? "Start it here when you leave." : trip.driverName}</p>
+            </div>
           </div>
-          <a href={`tel:+91${trip.driverPhone}`} aria-label={`Call ${trip.driverName}`} className="grid h-11 w-11 place-items-center rounded-full bg-brand-50 text-brand-700 hover:bg-brand-100">
-            <Phone className="h-5 w-5" />
-          </a>
-        </div>
+        ) : (
+          <div className="mt-4 flex items-center gap-3 border-t border-line pt-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand-700 text-white">
+              <User className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-ink">{trip.driverName}</p>
+              <p className="text-sm text-muted">{fmtPhone(trip.driverPhone)}</p>
+            </div>
+            <a href={`tel:+91${trip.driverPhone}`} aria-label={`Call ${trip.driverName}`} className="grid h-11 w-11 place-items-center rounded-full bg-brand-50 text-brand-700 hover:bg-brand-100">
+              <Phone className="h-5 w-5" />
+            </a>
+          </div>
+        )}
       </Card>
 
       <Card>
@@ -168,7 +187,8 @@ export default function OwnerTripPage() {
 
       <GoodsCard trip={trip} editable={open} />
       <DocumentsCard trip={trip} canAdd />
-      <FuelCard trip={trip} canEdit={false} />
+      {/* Fuel is entered by whoever drives: here the owner, from the start of the trip. */}
+      <FuelCard trip={trip} canEdit={drives && (trip.status === "in_progress" || trip.status === "completed")} />
 
       {(trip.startedAt || trip.completedAt) && (
         <Card>
@@ -180,6 +200,8 @@ export default function OwnerTripPage() {
       )}
 
       {trip.status === "scheduled" && <CancelTrip trip={trip} />}
+      {drives && trip.status === "scheduled" && <StartTrip trip={trip} blocked={Boolean(drivingTrip && drivingTrip.id !== trip.id)} />}
+      {drives && trip.status === "in_progress" && <EndTrip trip={trip} tracker={tracker} />}
     </div>
   );
 }

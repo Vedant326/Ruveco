@@ -10,16 +10,24 @@ const schema = z.object({
   company: z.string().trim().min(1, "Choose a vehicle company").max(60),
   // Optional: show the vehicle to customers right away.
   listing: listingSchema.optional(),
+  // Optional: the owner drives this vehicle themselves.
+  ownerDrives: z.boolean().optional(),
 });
 
 export const POST = handle(async (req) => {
   const { session } = await requireRole(req, "owner");
-  const { listing, ...body } = schema.parse(await req.json());
+  const { listing, ownerDrives, ...body } = schema.parse(await req.json());
 
   // The document ID makes the number unique per owner.
   const ref = adminDb().doc(`vehicles/${session.uid}_${body.number}`);
   try {
-    await ref.create({ ownerId: session.uid, ...body, ...(listing ? { listing: toListing(listing) } : {}), createdAt: Date.now() });
+    await ref.create({
+      ownerId: session.uid,
+      ...body,
+      ...(listing ? { listing: toListing(listing) } : {}),
+      ...(ownerDrives ? { ownerDrives: true } : {}),
+      createdAt: Date.now(),
+    });
   } catch (err) {
     if ((err as { code?: number }).code === 6) throw new ApiError(409, "This vehicle is already added");
     throw err;

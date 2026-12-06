@@ -6,8 +6,11 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
+import { useAuth } from "@/components/auth-provider";
 import { BookingStatusBadge, PriceBreakdown, RouteStops } from "@/components/booking/booking-bits";
 import { usePolled } from "@/components/booking/use-polled";
+import { useOwnerData } from "@/components/data-providers";
+import { selfDriver } from "@/components/trip/drive-controls";
 import { Button } from "@/components/ui/button";
 import { buttonClass } from "@/components/ui/button-class";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -54,7 +57,18 @@ function useDriverOptions() {
 /** Accepting picks the driver and confirms the times; the trip is then created like Create Trip does. */
 function AcceptForm({ booking, onDone }: { booking: Booking; onDone: () => void }) {
   const { drivers, loading, search } = useDriverOptions();
-  const [driver, setDriver] = useState<Option | null>(null);
+  const { user, profile } = useAuth();
+  const { vehicles } = useOwnerData();
+  const booked = vehicles.items.find((v) => v.id === booking.vehicleId);
+  // A vehicle the owner drives: the owner is the driver unless they choose someone else.
+  const self = user && booked?.ownerDrives ? selfDriver(user.uid, profile) : null;
+  // A driver with Driver Mode on in this vehicle is most likely the one the customer found nearby.
+  const live: Option | null =
+    booked?.driverMode && booked.driverMode.uid !== user?.uid ? { value: booked.driverMode.uid, label: booked.driverMode.name, sub: "Driver mode on with this vehicle" } : null;
+  const [picked, setDriver] = useState<Option | null>(null);
+  const driver = picked ?? live ?? self;
+  const first = [live, self].filter((o): o is Option => o !== null);
+  const driverOptions = [...first, ...drivers.filter((d) => !first.some((o) => o.value === d.value))];
   const [pickup, setPickup] = useState(() => toLocalInput(booking.pickupAt));
   const [delivery, setDelivery] = useState(() => toLocalInput(suggestedDelivery(booking)));
   const [errors, setErrors] = useState<Partial<Record<"driver" | "pickup" | "delivery", string>>>({});
@@ -93,7 +107,7 @@ function AcceptForm({ booking, onDone }: { booking: Booking; onDone: () => void 
           <SearchSelect
             value={driver}
             onChange={(o) => (setDriver(o), setErrors((x) => ({ ...x, driver: undefined })))}
-            options={drivers}
+            options={driverOptions}
             onSearch={search}
             loading={loading}
             title="Choose a driver"
@@ -112,7 +126,11 @@ function AcceptForm({ booking, onDone }: { booking: Booking; onDone: () => void 
             <Input type="datetime-local" value={delivery} min={pickup || undefined} invalid={Boolean(errors.delivery)} onChange={(e) => (setDelivery(e.target.value), setErrors((x) => ({ ...x, delivery: undefined })))} />
           </Field>
         </div>
-        <p className="text-xs text-muted">Accepting creates the trip for this driver and shares your name, phone and vehicle number with the customer.</p>
+        <p className="text-xs text-muted">
+          {driver && driver.value === self?.value
+            ? "Accepting creates the trip for you to drive: start it from the trip page when you leave. Your name, phone and vehicle number are shared with the customer."
+            : "Accepting creates the trip for this driver and shares your name, phone and vehicle number with the customer."}
+        </p>
         <div className="flex gap-2">
           <Button variant="outline" block onClick={() => setDeclining(true)} disabled={busy}>
             Decline

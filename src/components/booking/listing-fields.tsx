@@ -41,15 +41,17 @@ export function checkListing(d: ListingDraft) {
   return { errors, body: ok && d.base ? { enabled: d.enabled, base: d.base, ratePerKm: rate, minFare } : null };
 }
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+/** On/off switch (also used for "I drive this vehicle"). */
+export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={cx("relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors", checked ? "bg-brand-600" : "bg-line")}
+      className={cx("relative h-7 w-12 shrink-0 cursor-pointer rounded-full transition-colors disabled:cursor-wait disabled:opacity-60", checked ? "bg-brand-600" : "bg-line")}
     >
       <span className={cx("absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all", checked ? "left-6" : "left-1")} />
     </button>

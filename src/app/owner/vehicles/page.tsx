@@ -1,14 +1,15 @@
 "use client";
 
 import { collection, getDocs } from "firebase/firestore";
-import { Building2, ChevronRight, CircleCheck, Eye, FileText, IndianRupee, MapPin, Plus, Store, X } from "lucide-react";
+import { Building2, ChevronRight, CircleCheck, Eye, FileText, IndianRupee, MapPin, Plus, Store, UserCheck, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
 import { useAuth } from "@/components/auth-provider";
-import { checkListing, draftFrom, ListingFields, ListingSheet, type ListingErrors } from "@/components/booking/listing-fields";
+import { checkListing, draftFrom, ListingFields, ListingSheet, Switch, type ListingErrors } from "@/components/booking/listing-fields";
 import { TruckArt } from "@/components/brand/illustrations";
 import { useOwnerData } from "@/components/data-providers";
+import { DriverModeCard } from "@/components/driver-mode-card";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Card, EmptyState, ErrorState, SectionTitle, SkeletonList, Spinner } from "@/components/ui/misc";
@@ -57,7 +58,7 @@ function useVehicleCompanies() {
 }
 
 export default function VehiclesPage() {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const { vehicles } = useOwnerData();
   const companies = useVehicleCompanies();
   const [number, setNumber] = useState("");
@@ -66,6 +67,7 @@ export default function VehiclesPage() {
   const [errors, setErrors] = useState<{ number?: string; type?: string; company?: string }>({});
   const [listing, setListing] = useState(() => draftFrom(null));
   const [listingErrors, setListingErrors] = useState<ListingErrors>({});
+  const [ownerDrives, setOwnerDrives] = useState(false);
   const [busy, setBusy] = useState(false);
   const [documents, setDocuments] = useState<PendingVehicleDocument[]>([]);
   const [docOpen, setDocOpen] = useState(false);
@@ -90,7 +92,7 @@ export default function VehiclesPage() {
     setBusy(true);
     try {
       const created = await api<{ id: string }>("/api/vehicles", {
-        body: { number, type, company: company!.value, ...(listing.enabled && listed.body ? { listing: listed.body } : {}) },
+        body: { number, type, company: company!.value, ownerDrives, ...(listing.enabled && listed.body ? { listing: listed.body } : {}) },
       });
       toast.success(documents.length ? `${number} added. Uploading documents…` : `${number} added`, {
         icon: <CircleCheck className="h-4 w-4 text-emerald-600" />,
@@ -99,6 +101,7 @@ export default function VehiclesPage() {
       setType(null);
       setCompany(null);
       setListing(draftFrom(null));
+      setOwnerDrives(false);
       // Documents need the vehicle ID, so they upload now, all at once, while the form is free again.
       const pending = documents;
       setDocuments([]);
@@ -123,6 +126,12 @@ export default function VehiclesPage() {
   return (
     <>
       <PageHeader title="Add Vehicle" subtitle="Register once, pick it in every trip" back="/owner" />
+      {/* An owner who drives turns Driver Mode on in the app; it can be turned off here too. */}
+      {profile?.driverMode && (
+        <div className="mb-4">
+          <DriverModeCard />
+        </div>
+      )}
 
       <Card>
         <form onSubmit={submit} noValidate className="space-y-5">
@@ -217,6 +226,8 @@ export default function VehiclesPage() {
             )}
           </div>
 
+          <OwnerDrivesField checked={ownerDrives} onChange={setOwnerDrives} />
+
           <ListingFields value={listing} onChange={setListing} errors={listingErrors} onClearError={(k) => setListingErrors((x) => ({ ...x, [k]: undefined }))} />
 
           <Button type="submit" block loading={busy}>
@@ -265,6 +276,13 @@ export default function VehiclesPage() {
                   <span className="ml-auto flex shrink-0 flex-col items-end gap-1">
                     <span className="rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700">{v.type}</span>
                     {v.listing?.enabled && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">Listed</span>}
+                    {v.ownerDrives && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">You drive</span>}
+                    {/* Driver Mode on: customers searching nearby see this vehicle where it is now. */}
+                    {v.driverMode && (
+                      <span className="max-w-[10rem] truncate rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-800" title={`Driver mode on: ${v.driverMode.name}`}>
+                        Live · {v.driverMode.uid === v.ownerId ? "You" : v.driverMode.name}
+                      </span>
+                    )}
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-muted" />
                 </button>
@@ -308,6 +326,7 @@ function VehicleDocumentsSheet({ vehicle, uploading, onClose }: { vehicle: Vehic
   return (
     <>
       <Sheet open={Boolean(vehicle) && !adding && !listing} onClose={onClose} title={vehicle?.number ?? ""} description={vehicle ? `${vehicle.company} · ${vehicle.type}` : undefined}>
+        {vehicle && <OwnerDrivesToggle key={vehicle.id} vehicle={vehicle} />}
         {vehicle && <ListingSummary vehicle={vehicle} onEdit={() => setListing(true)} />}
         <SectionTitle
           action={
@@ -392,6 +411,52 @@ function ListingSummary({ vehicle, onEdit }: { vehicle: Vehicle; onEdit: () => v
           </p>
         </div>
       )}
+    </div>
+  );
+}
+
+const DRIVES_TEXT = "Trips with this vehicle are assigned to you, and you start and end them yourself, with location sharing.";
+
+/** "Do you drive this vehicle?" when registering it. */
+function OwnerDrivesField({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-line p-4">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600">
+        <UserCheck className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-ink">I drive this vehicle</p>
+        <p className="mt-0.5 text-xs text-muted">{DRIVES_TEXT}</p>
+      </div>
+      <Switch checked={checked} onChange={onChange} label="I drive this vehicle" />
+    </div>
+  );
+}
+
+/** The same switch on a registered vehicle. Trips already created keep their driver. */
+function OwnerDrivesToggle({ vehicle }: { vehicle: Vehicle }) {
+  const [busy, setBusy] = useState(false);
+  const change = async (ownerDrives: boolean) => {
+    setBusy(true);
+    try {
+      await api(`/api/vehicles/${vehicle.id}/driver`, { body: { ownerDrives } });
+      toast.success(ownerDrives ? `You drive ${vehicle.number}. New trips with it are yours to start.` : `New trips with ${vehicle.number} need a driver.`);
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mb-3 flex items-start gap-3 rounded-2xl border border-line p-3.5">
+      <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${vehicle.ownerDrives ? "bg-amber-100 text-amber-800" : "bg-brand-50 text-brand-600"}`}>
+        <UserCheck className="h-5 w-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-ink">I drive this vehicle</p>
+        <p className="text-xs text-muted">{vehicle.ownerDrives ? DRIVES_TEXT : "Turn on if you drive it yourself instead of a driver."}</p>
+      </div>
+      <Switch checked={Boolean(vehicle.ownerDrives)} onChange={change} disabled={busy} label="I drive this vehicle" />
     </div>
   );
 }

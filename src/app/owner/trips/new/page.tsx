@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
+import { useAuth } from "@/components/auth-provider";
 import { useOwnerData } from "@/components/data-providers";
 import { PlaceInput } from "@/components/place-input";
 import { AddDocumentSheet, uploadTripDocument, type PendingDocument } from "@/components/trip/documents";
+import { selfDriver } from "@/components/trip/drive-controls";
 import { AddGoodsSheet, GoodsTable, type NewGoodsItem } from "@/components/trip/goods-card";
 import { Button } from "@/components/ui/button";
 import { buttonClass } from "@/components/ui/button-class";
@@ -33,6 +35,7 @@ function SectionLabel({ step, children }: { step: number; children: string }) {
 
 export default function CreateTripPage() {
   const router = useRouter();
+  const { user, profile } = useAuth();
   const { vehicles } = useOwnerData();
   const today = todayIST();
 
@@ -91,6 +94,23 @@ export default function CreateTripPage() {
   const distance = route && route.key === routeKey ? route : null;
 
   const clear = (key: ErrorKey) => setErrors((e) => ({ ...e, [key]: undefined }));
+
+  // A vehicle the owner drives: the owner is offered (and picked) as its driver.
+  const self = user ? selfDriver(user.uid, profile) : null;
+  const selfAllowed = (vehicleId: string | undefined) => Boolean(vehicles.items.find((v) => v.id === vehicleId)?.ownerDrives);
+  const chooseVehicle = (option: Option) => {
+    setVehicle(option);
+    clear("vehicle");
+    if (self && selfAllowed(option.value)) {
+      if (!driver) {
+        setDriver(self);
+        clear("driver");
+      }
+    } else if (driver && driver.value === self?.value) {
+      setDriver(null);
+    }
+  };
+  const driverOptions = self && selfAllowed(vehicle?.value) ? [self, ...drivers.filter((d) => d.value !== self.value)] : drivers;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -172,7 +192,7 @@ export default function CreateTripPage() {
     );
   }
 
-  const vehicleOptions = vehicles.items.map((v): Option => ({ value: v.id, label: v.number, sub: `${v.type} · ${v.company}` }));
+  const vehicleOptions = vehicles.items.map((v): Option => ({ value: v.id, label: v.number, sub: `${v.type} · ${v.company}${v.ownerDrives ? " · You drive" : ""}` }));
 
   return (
     <form onSubmit={submit} noValidate>
@@ -185,7 +205,7 @@ export default function CreateTripPage() {
             <Field as="div" label="Vehicle" required error={errors.vehicle}>
               <SearchSelect
                 value={vehicle}
-                onChange={(o) => (setVehicle(o), clear("vehicle"))}
+                onChange={chooseVehicle}
                 options={vehicleOptions}
                 title="Choose a vehicle"
                 placeholder="Choose a vehicle"
@@ -201,7 +221,7 @@ export default function CreateTripPage() {
               <SearchSelect
                 value={driver}
                 onChange={(o) => (setDriver(o), clear("driver"))}
-                options={drivers}
+                options={driverOptions}
                 onSearch={searchDrivers}
                 loading={driversLoading}
                 title="Choose a driver"

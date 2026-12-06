@@ -25,22 +25,37 @@ export interface NewTrip {
   bookingId?: string;
 }
 
+/** The trip's driver: a driver of the owner's company, or the owner themselves for a vehicle they drive. */
+async function tripDriver(ownerUid: string, driverId: string, vehicle: FirebaseFirestore.DocumentSnapshot) {
+  const db = adminDb();
+  if (driverId === ownerUid) {
+    if (vehicle.get("ownerDrives") !== true) throw new ApiError(400, "Turn on \"I drive this vehicle\" for this vehicle to drive it yourself.");
+    const owner = await db.doc(`users/${ownerUid}`).get();
+    return {
+      name: String(owner.get("displayName") || owner.get("companyName") || "Owner"),
+      phone: String(owner.get("phone") ?? ""),
+    };
+  }
+  const driver = await db.doc(`drivers/${driverId}`).get();
+  if (!driver.exists || driver.get("ownerId") !== ownerUid) {
+    throw new ApiError(400, "Choose a driver registered under your company");
+  }
+  return { name: driver.get("name") as string, phone: driver.get("phone") as string };
+}
+
 /**
  * Creates a scheduled trip for one of the owner's vehicles and drivers, and tells the driver.
+ * The driver can be the owner, for a vehicle the owner drives (Vehicle.ownerDrives): the owner then
+ * gets the "assigned" notification and starts the trip from their own trip page.
  * Used by Create Trip and by accepting a customer's booking.
  */
 export async function createTrip(owner: { uid: string; companyName: string | null }, body: NewTrip) {
   const db = adminDb();
-  const [vehicleSnap, driverSnap] = await Promise.all([
-    db.doc(`vehicles/${body.vehicleId}`).get(),
-    db.doc(`drivers/${body.driverId}`).get(),
-  ]);
+  const vehicleSnap = await db.doc(`vehicles/${body.vehicleId}`).get();
   if (!vehicleSnap.exists || vehicleSnap.get("ownerId") !== owner.uid) {
     throw new ApiError(400, "Choose one of your registered vehicles");
   }
-  if (!driverSnap.exists || driverSnap.get("ownerId") !== owner.uid) {
-    throw new ApiError(400, "Choose a driver registered under your company");
-  }
+  const driver = await tripDriver(owner.uid, body.driverId, vehicleSnap);
 
   const route = await getRoute(body.source, body.destination);
   const tripRef = db.collection("trips").doc();
@@ -53,9 +68,9 @@ export async function createTrip(owner: { uid: string; companyName: string | nul
     vehicleNumber: vehicleSnap.get("number"),
     vehicleType: vehicleSnap.get("type"),
     vehicleCompany: vehicleSnap.get("company"),
-    driverId: driverSnap.id,
-    driverName: driverSnap.get("name"),
-    driverPhone: driverSnap.get("phone"),
+    driverId: body.driverId,
+    driverName: driver.name,
+    driverPhone: driver.phone,
     date: body.date,
     source: body.source,
     destination: body.destination,

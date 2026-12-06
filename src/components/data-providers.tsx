@@ -13,20 +13,36 @@ interface ListState<T> {
   retry: () => void;
 }
 
-const OwnerContext = createContext<{ trips: ListState<Trip>; vehicles: ListState<Vehicle> } | null>(null);
+type Tracker = ReturnType<typeof useTripTracker>;
 
-/** One live subscription to the owner's trips and vehicles, shared by every owner screen. */
+const OwnerContext = createContext<{
+  trips: ListState<Trip>;
+  vehicles: ListState<Vehicle>;
+  /** A trip the owner is driving themselves right now (a vehicle they drive), if any. */
+  drivingTrip: Trip | null;
+  tracker: Tracker;
+} | null>(null);
+
+/**
+ * One live subscription to the owner's trips and vehicles, shared by every owner screen.
+ * Owners who drive their own vehicle share their location like a driver while that trip is in
+ * progress, so the GPS tracker lives here too, above the pages.
+ */
 export function OwnerDataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const trips = useLiveQuery<Trip>("trips", "ownerId", user?.uid);
   const vehicles = useLiveQuery<Vehicle>("vehicles", "ownerId", user?.uid);
+  const drivingTrip = useMemo(() => trips.items.find((t) => t.driverId === user?.uid && t.status === "in_progress") ?? null, [trips.items, user?.uid]);
+  const tracker = useTripTracker(drivingTrip?.id ?? null);
 
   const value = useMemo(
     () => ({
       trips: { ...trips, items: [...trips.items].sort((a, b) => b.pickupAt - a.pickupAt) },
       vehicles: { ...vehicles, items: [...vehicles.items].sort((a, b) => b.createdAt - a.createdAt) },
+      drivingTrip,
+      tracker,
     }),
-    [trips, vehicles],
+    [trips, vehicles, drivingTrip, tracker],
   );
   return <OwnerContext.Provider value={value}>{children}</OwnerContext.Provider>;
 }
@@ -37,7 +53,6 @@ export function useOwnerData() {
   return value;
 }
 
-type Tracker = ReturnType<typeof useTripTracker>;
 const DriverContext = createContext<{ trips: ListState<Trip>; activeTrip: Trip | null; tracker: Tracker } | null>(null);
 
 /**

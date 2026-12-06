@@ -43,7 +43,8 @@ export function TripCard({ trip, href, forDriver = false }: { trip: Trip; href: 
         </div>
         <div className="min-w-0">
           <dt className="text-muted">{forDriver ? "Company" : "Driver"}</dt>
-          <dd className="truncate font-semibold text-ink">{forDriver ? trip.companyName : trip.driverName}</dd>
+          {/* Owners who drive the trip themselves see "You" (driver and owner are the same account). */}
+          <dd className="truncate font-semibold text-ink">{forDriver ? trip.companyName : trip.driverId === trip.ownerId ? "You" : trip.driverName}</dd>
         </div>
         <div className="min-w-0">
           <dt className="text-muted">Vehicle company</dt>

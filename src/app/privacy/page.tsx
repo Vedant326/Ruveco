@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="19 November 2026"
+      updated="6 December 2026"
       intro={
         <p>
           Ruveco helps transport companies create trips, assign drivers and track deliveries live, and helps customers book
@@ -38,9 +38,17 @@ export default function PrivacyPage() {
         </p>
         <p>
           <strong>Precise location.</strong> When a driver starts a trip, the app records the phone&rsquo;s GPS location about
-          every 15 seconds until the trip is completed or cancelled. This continues while the app is in the background or the
+          every 15 seconds until the trip is completed or cancelled. The same applies to an owner who drives their own vehicle
+          and starts a trip themselves. This continues while the app is in the background or the
           screen is off, and Android shows a notification for as long as tracking is on. Location is not collected when no trip
-          is running. The app also saves the location when a driver adds a fuel entry, if the phone can provide it.
+          is running. The app also saves the location when the person driving adds a fuel entry, if the phone can provide it.
+        </p>
+        <p>
+          <strong>Driver mode.</strong> A driver, or an owner who drives, can turn on Driver mode in the app so customers
+          nearby can find their vehicle. While it is on, the app sends the phone&rsquo;s location about once a minute, also in the
+          background, and Android shows a &ldquo;Driver mode is on&rdquo; notification. We keep only the latest position, not a
+          history, and delete it when Driver mode is turned off. Customers never see this position, only roughly how far the
+          vehicle is from their pickup.
         </p>
         <p>
           <strong>Trip details.</strong> Pickup and drop addresses, dates and times, the vehicle, the receiver&rsquo;s name and
@@ -78,7 +86,10 @@ export default function PrivacyPage() {
           <li>To sign you in and keep your account secure.</li>
           <li>To link drivers to the company they work for and let owners manage vehicles and trips.</li>
           <li>To show the vehicle&rsquo;s live position, route and estimated arrival to the owner and the receiver.</li>
-          <li>To show listed vehicles and their prices to customers, and to pass booking requests and answers between customers and owners.</li>
+          <li>
+            To show listed vehicles and their prices to customers, with how far each vehicle is from the pickup (from its
+            current position when Driver mode is on), and to pass booking requests and answers between customers and owners.
+          </li>
           <li>To send notifications about trips and bookings, such as when a trip is assigned, started or completed, or a booking is accepted.</li>
           <li>To keep trip records such as documents, fuel and payments for the owner&rsquo;s business.</li>
           <li>To prevent misuse of the service and to fix problems.</li>
@@ -89,7 +100,8 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>The owner of your company</strong> can see their drivers&rsquo; names and phone numbers, their vehicles, and
-            all of the company&rsquo;s trips, including the live and past locations of those trips.
+            all of the company&rsquo;s trips, including the live and past locations of those trips. They also see which driver
+            has Driver mode on with which vehicle, but not where that driver is.
           </li>
           <li>
             <strong>Drivers</strong> can see the trips assigned to them and the trip&rsquo;s documents.
@@ -141,8 +153,8 @@ export default function PrivacyPage() {
         <ul>
           <li>You can view and update your profile in the app.</li>
           <li>
-            You can turn off location access in your phone&rsquo;s settings at any time. Drivers need location on while a trip is
-            running, because that is how the trip is tracked.
+            You can turn off location access in your phone&rsquo;s settings at any time. Whoever drives (a driver, or an owner
+            driving their own vehicle) needs location on while a trip is running, because that is how the trip is tracked.
           </li>
           <li>You can turn off notifications in your phone&rsquo;s settings.</li>
           <li>
