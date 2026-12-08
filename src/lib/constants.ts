@@ -74,7 +74,7 @@ export const RECEIPT_ISSUER = {
   operator: "",
   address: "",
   gstin: "",
-  email: "vedant.pawar@ruveco.com",
+  email: "support@ruveco.com",
   website: "www.ruveco.com",
 };
 

@@ -146,6 +146,8 @@ async function deletePersonalData(uid: string) {
     db.collection("bookings").where("customerId", "==", uid).get(),
   ]);
   await adminBucket().deleteFiles({ prefix: `drivers/${uid}/` });
+  // Profile photo.
+  await adminBucket().deleteFiles({ prefix: `users/${uid}/` });
   await deleteDocs([
     ...notifications.docs.map((d) => d.ref),
     ...devices.docs.map((d) => d.ref),
@@ -155,7 +157,7 @@ async function deletePersonalData(uid: string) {
   ]);
 }
 
-async function deleteDocs(refs: DocumentReference[]) {
+export async function deleteDocs(refs: DocumentReference[]) {
   if (!refs.length) return;
   const writer = adminDb().bulkWriter();
   // BulkWriter.close() does not fail when a write fails, so each write's result is checked.

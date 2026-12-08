@@ -8,13 +8,13 @@ export const metadata: Metadata = {
   description: "What data the Ruveco website and app collect, why, who can see it, and how to delete it.",
 };
 
-const EMAIL = "vedant.pawar@ruveco.com";
+const EMAIL = "support@ruveco.com";
 
 export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="6 December 2026"
+      updated="8 December 2026"
       intro={
         <p>
           Ruveco helps transport companies create trips, assign drivers and track deliveries live, and helps customers book
@@ -29,7 +29,8 @@ export default function PrivacyPage() {
         <p>
           <strong>Account details.</strong> Your phone number (when you sign in with an OTP) or your Google account email, your
           name, whether you are an owner, a driver or a customer, and your company name. Owners and customers may also add an
-          address, and customers may add an email address.
+          address, and customers may add an email address. Anyone may add a profile photo; it is stored privately and shown
+          only to you in the app.
         </p>
         <p>
           <strong>Driver verification.</strong> Drivers give their driving license number, a photo of their license and a face

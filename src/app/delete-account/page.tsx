@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "How to delete your Ruveco account and the data linked to it.",
 };
 
-const EMAIL = "vedant.pawar@ruveco.com";
+const EMAIL = "support@ruveco.com";
 
 export default function DeleteAccountPage() {
   return (
@@ -60,7 +60,7 @@ export default function DeleteAccountPage() {
 
       <Section title="What we delete">
         <ul>
-          <li>Your profile: name, phone number, email, role, company link and address.</li>
+          <li>Your profile: name, phone number, email, role, company link, address and profile photo.</li>
           <li>Your sign-in account, so the phone number or Google account can no longer sign in to it.</li>
           <li>For drivers: your driving license number, license photo and face photo.</li>
           <li>The location history recorded on your phone during trips.</li>

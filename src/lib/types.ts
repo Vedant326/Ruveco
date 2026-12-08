@@ -22,6 +22,8 @@ export interface UserProfile {
   companyId?: string | null;
   /** Owners and customers, optional. */
   address?: string | null;
+  /** Optional profile photo (everyone), private: see lib/server/profile-photo.ts. Set by the server only. */
+  photoPath?: string | null;
   profileComplete: boolean;
   /** Owners: the paid plan that shows their vehicles to customers. Set by the server only. */
   listingPlan?: ListingPlan | null;

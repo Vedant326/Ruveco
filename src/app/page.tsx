@@ -31,7 +31,7 @@ function LinkedInIcon(props: SVGProps<SVGSVGElement>) {
 
 const CONTACTS = [
   { icon: LinkedInIcon, label: "LinkedIn", value: "ruveco", href: "https://www.linkedin.com/company/ruveco/posts/", external: true },
-  { icon: Mail, label: "Email", value: "vedant.pawar@ruveco.com", href: "mailto:vedant.pawar@ruveco.com", external: false },
+  { icon: Mail, label: "Email", value: "support@ruveco.com", href: "mailto:support@ruveco.com", external: false },
   { icon: Phone, label: "Phone", value: "+91 89831 53694", href: "tel:+918983153694", external: false },
 ];
 
