@@ -2,7 +2,7 @@ import { z } from "zod";
 import { PHONE_RE } from "@/lib/constants";
 import { adminBucket, adminDb } from "@/lib/firebase/admin";
 import { loadCompany } from "@/lib/server/companies";
-import { ApiError, handle, requireRole } from "@/lib/server/http";
+import { ApiError, handle, requireRoleOrNew, roleTakenMessage } from "@/lib/server/http";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter your name").max(80),
@@ -17,8 +17,9 @@ const schema = z.object({
   consent: z.literal(true, "Please accept the consent to continue"),
 });
 
+// A new account (no role yet) becomes a driver here, with its profile: not when "Truck Driver" is tapped.
 export const POST = handle(async (req) => {
-  const { session } = await requireRole(req, "driver");
+  const { session } = await requireRoleOrNew(req, "driver");
   const body = schema.parse(await req.json());
 
   // A phone-login number always wins; Google sign-in users type theirs.
@@ -36,33 +37,37 @@ export const POST = handle(async (req) => {
 
   const now = Date.now();
   const db = adminDb();
-  const batch = db.batch();
-  batch.set(
-    db.doc(`drivers/${session.uid}`),
-    {
-      name: body.name,
-      nameLower: body.name.toLowerCase(),
+  const userRef = db.doc(`users/${session.uid}`);
+  await db.runTransaction(async (tx) => {
+    const role = (await tx.get(userRef)).get("role") as string | null | undefined;
+    if (role && role !== "driver") throw new ApiError(409, roleTakenMessage(role));
+    tx.set(
+      db.doc(`drivers/${session.uid}`),
+      {
+        name: body.name,
+        nameLower: body.name.toLowerCase(),
+        phone,
+        address: body.address,
+        licenseNumber: body.licenseNumber.toUpperCase(),
+        licensePhotoPath: body.licensePhotoPath,
+        facePhotoPath: body.facePhotoPath,
+        email: body.email,
+        // The owner of this company is the only one who sees this driver.
+        ownerId: company.ownerId,
+        companyId: company.id,
+        companyName: company.name,
+        consentAt: now,
+        updatedAt: now,
+      },
+      { merge: true },
+    );
+    tx.update(userRef, {
+      role: "driver",
+      displayName: body.name,
       phone,
-      address: body.address,
-      licenseNumber: body.licenseNumber.toUpperCase(),
-      licensePhotoPath: body.licensePhotoPath,
-      facePhotoPath: body.facePhotoPath,
-      email: body.email,
-      // The owner of this company is the only one who sees this driver.
-      ownerId: company.ownerId,
       companyId: company.id,
       companyName: company.name,
-      consentAt: now,
-      updatedAt: now,
-    },
-    { merge: true },
-  );
-  batch.update(db.doc(`users/${session.uid}`), {
-    displayName: body.name,
-    phone,
-    companyId: company.id,
-    companyName: company.name,
-    profileComplete: true,
+      profileComplete: true,
+    });
   });
-  await batch.commit();
 });

@@ -75,3 +75,21 @@ export async function requireRole(req: NextRequest, role: Role) {
   }
   return { session, profile };
 }
+
+/** One role per account: the answer when an account that already has another role asks for one. */
+export function roleTakenMessage(current: string) {
+  return `This account is already registered as ${current === "owner" ? "an owner" : current === "customer" ? "a customer" : "a driver"}.`;
+}
+
+/**
+ * Owner and driver sign-up forms: for accounts with that role, and for new accounts with no role yet.
+ * Those get the role together with the form, so someone who opens the form and leaves is unchanged.
+ * Save the role inside the write's transaction too (checking it again there).
+ */
+export async function requireRoleOrNew(req: NextRequest, role: "owner" | "driver") {
+  const session = await requireSession(req);
+  const profile = await loadProfile(session.uid);
+  if (!profile) throw new ApiError(404, "Account not found. Please sign in again.");
+  if (profile.role && profile.role !== role) throw new ApiError(409, roleTakenMessage(profile.role));
+  return { session, profile };
+}

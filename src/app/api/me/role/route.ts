@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { adminDb } from "@/lib/firebase/admin";
-import { ApiError, handle, requireSession } from "@/lib/server/http";
+import { ApiError, handle, requireSession, roleTakenMessage } from "@/lib/server/http";
 
 const schema = z.object({ role: z.enum(["owner", "driver"]) });
 
@@ -15,7 +15,7 @@ export const POST = handle(async (req) => {
     if (!snap.exists) throw new ApiError(404, "Account not found. Please sign in again.");
     const current = snap.data()?.role;
     if (current && current !== role) {
-      throw new ApiError(409, `This account is already registered as ${current === "owner" ? "an owner" : current === "customer" ? "a customer" : "a driver"}.`);
+      throw new ApiError(409, roleTakenMessage(current));
     }
     tx.update(ref, { role });
   });
