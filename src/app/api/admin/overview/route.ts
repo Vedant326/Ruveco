@@ -1,4 +1,4 @@
-import { AggregateField, type Query } from "firebase-admin/firestore";
+import type { Query } from "firebase-admin/firestore";
 import { adminDb } from "@/lib/firebase/admin";
 import { requireAdmin } from "@/lib/server/admin";
 import { handle } from "@/lib/server/http";
@@ -25,12 +25,9 @@ export const GET = handle(async (req) => {
   const trips = db.collection("trips");
   const bookings = db.collection("bookings");
   const vehicles = db.collection("vehicles");
-  // paidAt is set only when a payment succeeds.
-  const paidThisMonth = db
-    .collection("planPayments")
-    .where("paidAt", ">=", monthStart)
-    .aggregate({ payments: AggregateField.count(), paise: AggregateField.sum("amount") })
-    .get();
+  // paidAt is set only when a payment succeeds. Added up here: a sum query with this filter needs
+  // an extra Firestore index, and a month's payments are few.
+  const paidThisMonth = db.collection("planPayments").where("paidAt", ">=", monthStart).select("amount").get();
 
   const [usersTotal, owners, drivers, customers, newThisWeek, inProgress, scheduled, completed, requested, accepted, vehiclesTotal, inDriverMode, activePlans, month] =
     await Promise.all([
@@ -55,6 +52,10 @@ export const GET = handle(async (req) => {
     trips: { inProgress, scheduled, completed },
     bookings: { requested, accepted },
     vehicles: { total: vehiclesTotal, inDriverMode },
-    plans: { active: activePlans, paymentsThisMonth: month.data().payments, paidThisMonth: (month.data().paise ?? 0) / 100 },
+    plans: {
+      active: activePlans,
+      paymentsThisMonth: month.size,
+      paidThisMonth: month.docs.reduce((paise, doc) => paise + (Number(doc.get("amount")) || 0), 0) / 100,
+    },
   };
 });
