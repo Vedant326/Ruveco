@@ -31,9 +31,12 @@ export function toListing(input: z.infer<typeof listingSchema>, existing?: Vehic
   };
 }
 
-/** Whether customers see the owner's vehicles: a plan that has not ended, or free bookings left. */
-export function canTakeBookings(owner: Pick<UserProfile, "listingPlan" | "freeBookingsUsed"> | null, now = Date.now()) {
-  if (!owner) return false;
+/**
+ * Whether customers see the owner's vehicles: a plan that has not ended, or free bookings left.
+ * Never for an owner a Ruveco admin blocked.
+ */
+export function canTakeBookings(owner: Pick<UserProfile, "listingPlan" | "freeBookingsUsed" | "blocked"> | null, now = Date.now()) {
+  if (!owner || owner.blocked) return false;
   if (owner.listingPlan && owner.listingPlan.activeUntil > now) return true;
   return (owner.freeBookingsUsed ?? 0) < FREE_BOOKINGS;
 }
@@ -85,6 +88,7 @@ export function forCustomer(b: Booking, trip: Trip | null): CustomerBooking {
     price: b.price,
     contact: accepted ? b.contact : null,
     rejectReason: b.rejectReason,
+    cancelledBy: b.cancelledBy,
     tripId: accepted ? b.tripId : null,
     tripCode: accepted ? b.tripCode : null,
     createdAt: b.createdAt,

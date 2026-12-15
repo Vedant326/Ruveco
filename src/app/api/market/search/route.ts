@@ -36,7 +36,8 @@ export const POST = handle(async (req) => {
   const snap = await db.collection("vehicles").where("listing.enabled", "==", true).where("type", "==", body.vehicleType).get();
   const listed = snap.docs
     .map((doc) => ({ ...doc.data(), id: doc.id }) as Vehicle & { listing: VehicleListing })
-    .filter((v) => v.listing?.base && v.ownerId !== session.uid);
+    // Hidden: taken off search by a Ruveco admin.
+    .filter((v) => v.listing?.base && v.ownerId !== session.uid && !v.hidden);
   // Live positions only improve the results: if they cannot be read, vehicles show at their base.
   const live = await livePositions(listed).catch((err) => {
     console.error("[search] live positions", err);
@@ -65,6 +66,7 @@ export const POST = handle(async (req) => {
       // From a live position only whole km, so repeated searches cannot pin down where a driver is.
       awayKm: live ? Math.max(1, Math.round(awayKm)) : Math.round(awayKm * 10) / 10,
       live,
+      verified: vehicle.verified === true,
       arrivesInMin: arrivalMinutes(awayKm),
       ratePerKm: vehicle.listing.ratePerKm,
       minFare: vehicle.listing.minFare,

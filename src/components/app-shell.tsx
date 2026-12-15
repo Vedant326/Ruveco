@@ -77,7 +77,9 @@ export function AppShell({
   const openNotification = (n: AppNotification) => {
     if (!n.readAt) void markRead([n.id]);
     setBellOpen(false);
-    router.push(n.bookingId && bookingHref ? bookingHref(n.bookingId) : tripHref(n.tripId));
+    // Announcements from Ruveco have no trip or booking: they only get marked as read.
+    const href = n.bookingId && bookingHref ? bookingHref(n.bookingId) : n.tripId ? tripHref(n.tripId) : null;
+    if (href) router.push(href);
   };
 
   const isOwner = profile?.role === "owner";
@@ -195,7 +197,7 @@ export function AppShell({
                   >
                     <span className={cx("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.readAt ? "bg-line" : "bg-brand-600")} />
                     <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-ink">{n.message}</span>
+                      <span className="block whitespace-pre-line text-sm font-semibold text-ink">{n.message}</span>
                       <span className="mt-0.5 block text-xs text-muted">{timeAgo(n.createdAt, now)}</span>
                     </span>
                   </button>

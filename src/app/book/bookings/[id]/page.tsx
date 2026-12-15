@@ -111,7 +111,9 @@ function StatusPanel({ booking, onCancel }: { booking: CustomerBooking; onCancel
       ? `The owner could not take this booking${booking.rejectReason ? `: ${booking.rejectReason}` : "."}`
       : status === "expired"
         ? "The owner did not answer before the pickup time."
-        : "You cancelled this request.";
+        : booking.cancelledBy === "ruveco"
+          ? "Ruveco support cancelled this request."
+          : "You cancelled this request.";
   return (
     <Card>
       <div className="flex items-start gap-3">

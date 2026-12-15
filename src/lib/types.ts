@@ -34,6 +34,8 @@ export interface UserProfile {
    * once a minute, so customers find [vehicleId] where it really is. Set by the server only.
    */
   driverMode?: { vehicleId: string; vehicleNumber: string; since: number } | null;
+  /** Blocked by a Ruveco admin: cannot sign in, and their vehicles are not shown to customers. Set by the server only. */
+  blocked?: boolean;
   createdAt: number;
 }
 
@@ -86,6 +88,10 @@ export interface Vehicle {
   ownerDrives?: boolean;
   /** Who has Driver Mode on with this vehicle (a driver, or the owner). Set by the server only. */
   driverMode?: { uid: string; name: string; since: number } | null;
+  /** A Ruveco admin checked its documents: customers see "Verified". Set by the server only. */
+  verified?: boolean;
+  /** Hidden from customers by a Ruveco admin, even when listed. Set by the server only. */
+  hidden?: boolean;
   createdAt: number;
 }
 
@@ -188,6 +194,8 @@ export interface Trip {
   /** Trips made from a customer's booking: the customer, who is told when it starts and ends. */
   customerId?: string | null;
   bookingId?: string | null;
+  /** Set when Ruveco support closed a trip stuck in progress (admin panel). */
+  closedBy?: "ruveco";
   createdAt: number;
 }
 
@@ -221,6 +229,8 @@ export interface Booking {
   /** Shown to the customer once the owner accepts. */
   contact: BookingContact | null;
   rejectReason: string | null;
+  /** Set when Ruveco support cancelled a waiting request (admin panel). */
+  cancelledBy?: "ruveco";
   tripId: string | null;
   tripCode: string | null;
   createdAt: number;
@@ -248,6 +258,8 @@ export interface VehicleOffer {
   awayKm: number;
   /** Driver Mode is on and [awayKm] is from the vehicle's current position. */
   live?: boolean;
+  /** A Ruveco admin checked the vehicle's documents. */
+  verified?: boolean;
   /** Rough minutes for the vehicle to reach the pickup. */
   arrivesInMin: number;
   ratePerKm: number;

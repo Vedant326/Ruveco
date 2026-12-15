@@ -73,7 +73,7 @@ export const POST = handle(async (req) => {
   const found = (await db.collection("vehicles").where("listing.id", "==", body.listingId).limit(1).get()).docs[0];
   const vehicle = found ? ({ ...found.data(), id: found.id } as Vehicle & { listing: VehicleListing }) : null;
   const gone = "This vehicle is no longer available. Please search again.";
-  if (!vehicle?.listing?.enabled) throw new ApiError(404, gone);
+  if (!vehicle?.listing?.enabled || vehicle.hidden) throw new ApiError(404, gone);
   if (vehicle.ownerId === session.uid) throw new ApiError(400, "You cannot book your own vehicle.");
   if (!canTakeBookings(await loadProfile(vehicle.ownerId))) throw new ApiError(404, gone);
 

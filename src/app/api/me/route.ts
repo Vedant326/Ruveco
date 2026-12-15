@@ -7,7 +7,7 @@ import { handle, requireSession } from "@/lib/server/http";
 // `admin`: the app shows the admin panel entry (see lib/server/admin.ts).
 export const POST = handle(async (req) => {
   const session = await requireSession(req);
-  const admin = isAdmin(session);
+  const admin = await isAdmin(session);
   const ref = adminDb().doc(`users/${session.uid}`);
   const snap = await ref.get();
   if (snap.exists) return { profile: { ...snap.data(), uid: session.uid }, admin };

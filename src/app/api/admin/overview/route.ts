@@ -29,7 +29,7 @@ export const GET = handle(async (req) => {
   // an extra Firestore index, and a month's payments are few.
   const paidThisMonth = db.collection("planPayments").where("paidAt", ">=", monthStart).select("amount").get();
 
-  const [usersTotal, owners, drivers, customers, newThisWeek, inProgress, scheduled, completed, requested, accepted, vehiclesTotal, inDriverMode, activePlans, month] =
+  const [usersTotal, owners, drivers, customers, newThisWeek, inProgress, scheduled, completed, requested, accepted, vehiclesTotal, inDriverMode, activePlans, failedPayments, month] =
     await Promise.all([
       count(users),
       count(users.where("role", "==", "owner")),
@@ -44,6 +44,7 @@ export const GET = handle(async (req) => {
       count(vehicles),
       count(vehicles.where("driverMode", "!=", null)),
       count(users.where("listingPlan.activeUntil", ">", now)),
+      count(db.collection("planPayments").where("status", "==", "failed")),
       paidThisMonth,
     ]);
 
@@ -55,6 +56,7 @@ export const GET = handle(async (req) => {
     plans: {
       active: activePlans,
       paymentsThisMonth: month.size,
+      failed: failedPayments,
       paidThisMonth: month.docs.reduce((paise, doc) => paise + (Number(doc.get("amount")) || 0), 0) / 100,
     },
   };

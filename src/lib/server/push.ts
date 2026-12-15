@@ -35,7 +35,8 @@ async function sendOne(note: NotificationInput) {
         icon: "ic_stat_ruveco",
         color: "#4F0BB8",
         // A newer update for the same trip (or booking) replaces the older one in the tray.
-        tag: note.bookingId ?? note.tripId,
+        // Announcements have neither, so each one stays.
+        tag: note.bookingId ?? (note.tripId || undefined),
       },
     },
     apns: { payload: { aps: { sound: "default" } } },

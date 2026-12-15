@@ -206,7 +206,7 @@ export default function OwnerBookingPage() {
             </Card>
           )}
           {booking.status === "rejected" && <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">You declined this booking{booking.rejectReason ? `: ${booking.rejectReason}` : "."}</p>}
-          {booking.status === "cancelled" && <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">The customer cancelled this request.</p>}
+          {booking.status === "cancelled" && <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">{booking.cancelledBy === "ruveco" ? "Ruveco support cancelled this request." : "The customer cancelled this request."}</p>}
           {booking.status === "expired" && <p className="rounded-2xl bg-slate-100 p-3 text-sm text-slate-700">This request expired: its pickup time passed without an answer.</p>}
 
           <Card>
