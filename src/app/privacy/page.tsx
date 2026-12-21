@@ -178,9 +178,7 @@ export default function PrivacyPage() {
 
       <Section title="9. Contact us">
         <p>
-          For any question about your privacy or this policy, email{" "}
-          <ContactLink href={`mailto:${EMAIL}`}>{EMAIL}</ContactLink> or call{" "}
-          <a href="tel:+918983153694">+91 89831 53694</a>.
+          For any question about your privacy or this policy, email <ContactLink href={`mailto:${EMAIL}`}>{EMAIL}</ContactLink>.
         </p>
       </Section>
     </LegalPage>

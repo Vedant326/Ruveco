@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUpRight, Link2, Mail, MapPin, Phone, Radio, Route, ShieldCheck, Smartphone, Truck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Link2, Mail, MapPin, Radio, Route, ShieldCheck, Smartphone, Truck } from "lucide-react";
 import Link from "next/link";
 import type { SVGProps } from "react";
 import { TruckArt, TruckScene } from "@/components/brand/illustrations";
@@ -32,7 +32,6 @@ function LinkedInIcon(props: SVGProps<SVGSVGElement>) {
 const CONTACTS = [
   { icon: LinkedInIcon, label: "LinkedIn", value: "ruveco", href: "https://www.linkedin.com/company/ruveco/posts/", external: true },
   { icon: Mail, label: "Email", value: "support@ruveco.com", href: "mailto:support@ruveco.com", external: false },
-  { icon: Phone, label: "Phone", value: "+91 89831 53694", href: "tel:+918983153694", external: false },
 ];
 
 export default function LandingPage() {
@@ -136,7 +135,7 @@ export default function LandingPage() {
       <section id="contact" className="mx-auto w-full max-w-5xl scroll-mt-6 px-5 py-12 sm:py-16">
         <h2 className="text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">Contact us</h2>
         <p className="mt-1.5 text-sm text-muted">Questions, a demo or onboarding your fleet. We usually reply the same day.</p>
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid gap-4 md:grid-cols-2">
           {CONTACTS.map((c, i) => (
             <FadeIn key={c.label} delay={0.08 * i}>
               <ContactLink

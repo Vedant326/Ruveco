@@ -53,8 +53,7 @@ export default function DeleteAccountPage() {
           </li>
         </ol>
         <p>
-          You can also call us at <a href="tel:+918983153694">+91 89831 53694</a>. We confirm the request within 7 days and
-          finish deleting your data within 30 days.
+          We confirm the request within 7 days and finish deleting your data within 30 days.
         </p>
       </Section>
 
