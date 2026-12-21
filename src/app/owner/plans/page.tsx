@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, CircleCheck, Clock, Download, ReceiptText, ShieldCheck } from "lucide-react";
+import { BadgePercent, ChevronRight, CircleCheck, Clock, Download, ReceiptText, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app-shell";
@@ -14,6 +14,18 @@ import { cx, fmtDate, fmtRupees } from "@/lib/format";
 import type { PlanId, PlanReceipt } from "@/lib/types";
 
 type Plan = (typeof LISTING_PLANS)[number];
+
+/**
+ * What a longer plan saves against buying the next shorter one again and again for about as long
+ * ("Save ₹989 vs 12 monthly plans"), or null for the shortest plan.
+ */
+function savingOf(plan: Plan, plans: Plan[]) {
+  const shorter = plans[plans.findIndex((p) => p.id === plan.id) - 1];
+  if (!shorter) return null;
+  const times = Math.round(plan.days / shorter.days);
+  const saved = shorter.price * times - plan.price;
+  return saved > 0 ? { saved, versus: `vs ${times} ${shorter.label.toLowerCase()} plans` } : null;
+}
 
 interface PlansData {
   configured: boolean;
@@ -151,28 +163,42 @@ export default function PlansPage() {
           )}
 
           <div className="grid gap-3 sm:grid-cols-3">
-            {data.plans.map((plan) => (
-              <Card key={plan.id} className={cx("flex flex-col", plan.id === "monthly" && "border-brand-300 ring-2 ring-brand-100")}>
-                <p className="flex items-center justify-between gap-2 text-sm font-bold text-ink">
-                  {plan.label}
-                  {plan.id === "monthly" && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-700">Popular</span>}
-                </p>
-                <p className="mt-2 text-3xl font-extrabold tabular-nums text-ink">{fmtRupees(plan.price)}</p>
-                <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
-                  <Clock className="h-3.5 w-3.5" /> {plan.days} days · {fmtRupees(Math.round(plan.price / plan.days))}/day
-                </p>
-                <Button
-                  block
-                  className="mt-4"
-                  variant={plan.id === "monthly" ? "primary" : "secondary"}
-                  disabled={!data.configured || (buying !== null && buying !== plan.id)}
-                  loading={buying === plan.id}
-                  onClick={() => buy(plan.id)}
-                >
-                  Buy {plan.label.toLowerCase()}
-                </Button>
-              </Card>
-            ))}
+            {data.plans.map((plan) => {
+              const saving = savingOf(plan, data.plans);
+              return (
+                <Card key={plan.id} className={cx("flex flex-col", plan.id === "monthly" && "border-brand-300 ring-2 ring-brand-100")}>
+                  <p className="flex items-center justify-between gap-2 text-sm font-bold text-ink">
+                    {plan.label}
+                    {plan.id === "monthly" && <span className="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] font-bold text-brand-700">Popular</span>}
+                  </p>
+                  <p className="mt-2 text-3xl font-extrabold tabular-nums text-ink">{fmtRupees(plan.price)}</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted">
+                    <Clock className="h-3.5 w-3.5" /> {plan.days} days · {fmtRupees(Math.round(plan.price / plan.days))}/day
+                  </p>
+                  {saving && (
+                    // Pulled left so its icon sits under the clock icon, which leaves room for one line.
+                    <p className="-ml-1.5 mt-2 flex flex-wrap items-center gap-x-1 gap-y-1 text-xs">
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700">
+                        <BadgePercent className="h-3.5 w-3.5" /> Save {fmtRupees(saving.saved)}
+                      </span>
+                      <span className="whitespace-nowrap text-[11px] text-muted">{saving.versus}</span>
+                    </p>
+                  )}
+                  {/* At the bottom, so the buttons line up whether or not a card has a saving. */}
+                  <div className="mt-auto pt-4">
+                    <Button
+                      block
+                      variant={plan.id === "monthly" ? "primary" : "secondary"}
+                      disabled={!data.configured || (buying !== null && buying !== plan.id)}
+                      loading={buying === plan.id}
+                      onClick={() => buy(plan.id)}
+                    >
+                      Buy {plan.label.toLowerCase()}
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
           </div>
 
           <p className="mt-4 flex items-start gap-2 text-xs text-muted">

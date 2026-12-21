@@ -59,9 +59,9 @@ export const MAX_OPEN_BOOKINGS = 5;
  * PLACEHOLDER PRICES: confirm with the client before going live.
  */
 export const LISTING_PLANS: { id: PlanId; label: string; days: number; price: number }[] = [
-  { id: "weekly", label: "Weekly", days: 7, price: 199 },
-  { id: "monthly", label: "Monthly", days: 30, price: 599 },
-  { id: "yearly", label: "Yearly", days: 365, price: 4999 },
+  { id: "weekly", label: "Weekly", days: 7, price: 79 },
+  { id: "monthly", label: "Monthly", days: 30, price: 249 },
+  { id: "yearly", label: "Yearly", days: 365, price: 1999 },
 ];
 
 /**
