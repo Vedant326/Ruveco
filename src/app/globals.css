@@ -155,6 +155,10 @@ body {
 .rv-map-raised .maplibregl-ctrl-bottom-left {
   bottom: 28px;
 }
+/* Google's logo and terms must stay visible, so the Google map ends where the rounded panel (-mt-6) begins. */
+.rv-map-raised .rv-gmap {
+  height: calc(100% - 24px);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

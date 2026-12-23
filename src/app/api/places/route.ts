@@ -1,5 +1,6 @@
 import { ApiError, handle, requireSession } from "@/lib/server/http";
-import type { Place } from "@/lib/types";
+import { GOOGLE_SESSION, googleMapsOn, googleServerKey } from "@/lib/server/maps";
+import type { Place, PlaceSuggestion } from "@/lib/types";
 
 interface PhotonFeature {
   geometry: { coordinates: [number, number] };
@@ -62,11 +63,53 @@ async function fromOpenRouteService(q: string): Promise<Place[] | null> {
   return places;
 }
 
-// Place suggestions for pickup and drop. Photon first; openrouteservice when Photon is down.
+/**
+ * Google's place suggestions (Places API (New) Autocomplete), with place IDs and no positions.
+ * Typing is free within a session that ends with the chosen place's details. Null when Google does not answer.
+ */
+async function fromGoogle(q: string, session: string): Promise<PlaceSuggestion[] | null> {
+  const res = await fetch("https://places.googleapis.com/v1/places:autocomplete", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": googleServerKey(),
+      "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text",
+    },
+    body: JSON.stringify({ input: q, sessionToken: session, includedRegionCodes: ["in"], regionCode: "in", languageCode: "en" }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  if (!res?.ok) {
+    if (res) console.warn("[places] Google search failed", res.status, (await res.text().catch(() => "")).slice(0, 300));
+    return null;
+  }
+  const data = (await res.json().catch(() => null)) as {
+    suggestions?: { placePrediction?: { placeId?: string; text?: { text?: string } } }[];
+  } | null;
+  if (!data) return null;
+  const places: PlaceSuggestion[] = [];
+  for (const s of data.suggestions ?? []) {
+    const placeId = s.placePrediction?.placeId;
+    // Every suggestion is in India, so the country is left off like in the other services' addresses.
+    const address = s.placePrediction?.text?.text?.replace(/, India$/, "");
+    if (placeId && address) places.push({ address, placeId });
+  }
+  return places;
+}
+
+// Place suggestions for pickup and drop. Google while the admin panel's Maps switch is on Google (for
+// newer website and app versions, which send a search session); otherwise, or when Google fails,
+// Photon first and openrouteservice when Photon is down. Older apps send no session and get places
+// with positions, as before.
 export const GET = handle(async (req) => {
   await requireSession(req);
   const q = (req.nextUrl.searchParams.get("q") ?? "").trim().slice(0, 120);
   if (q.length < 3) return { places: [] };
+
+  const session = req.nextUrl.searchParams.get("session") ?? "";
+  if (GOOGLE_SESSION.test(session) && (await googleMapsOn())) {
+    const google = await fromGoogle(q, session);
+    if (google) return { places: google, source: "google" };
+  }
 
   let places = Date.now() < photonDownUntil ? null : await fromPhoton(q);
   if (places === null) {
@@ -77,5 +120,5 @@ export const GET = handle(async (req) => {
     places = await fromOpenRouteService(q);
   }
   if (places === null) throw new ApiError(502, "Place search is not available right now. Please try again.");
-  return { places };
+  return { places, source: "osm" };
 });

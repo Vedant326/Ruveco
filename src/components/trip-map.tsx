@@ -4,19 +4,14 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as MlMap, Marker } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/format";
+import { useMapProvider } from "@/lib/google-maps";
 import type { LngLat } from "@/lib/types";
+import { GoogleTripMap } from "./google-trip-map";
+import { destinationPin, sourcePin, truckPin, type TripMapProps } from "./trip-map-shared";
 
 // Free vector tiles from OpenFreeMap (OpenStreetMap data). No key, no usage limit.
 const STYLE_URL = "https://tiles.openfreemap.org/styles/positron";
 const INDIA: LngLat = [79, 22.5];
-
-const TRUCK_SVG =
-  '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>';
-
-interface Point {
-  lat: number;
-  lng: number;
-}
 
 type MapLib = typeof import("maplibre-gl");
 
@@ -24,33 +19,26 @@ function line(coords: LngLat[]): GeoJSON.Feature<GeoJSON.LineString> {
   return { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } };
 }
 
-function pinElement(className: string, html: string) {
-  const el = document.createElement("div");
-  el.className = className;
-  el.innerHTML = html;
-  return el;
-}
-
 /**
  * Trip map: source (A) and destination (B) pins, the planned route (dashed),
  * the path driven so far (solid) and the live vehicle marker.
+ *
+ * Drawn with Google Maps or with MapLibre and OpenStreetMap tiles, as set by the admin panel's Maps
+ * switch (see lib/google-maps.ts). Both take the same data.
  */
-export function TripMap({
-  source,
-  destination,
-  vehicle,
-  route,
-  path,
-  className,
-}: {
-  source?: Point | null;
-  destination?: Point | null;
-  vehicle?: Point | null;
-  route?: LngLat[];
-  path?: LngLat[];
-  /** Must position and size the map, for example "absolute inset-0" inside a sized parent. */
-  className: string;
-}) {
+export function TripMap(props: TripMapProps) {
+  const provider = useMapProvider();
+  if (!provider) {
+    return (
+      <div className={cx("overflow-hidden bg-brand-50", props.className)}>
+        <span className="skeleton absolute inset-0" />
+      </div>
+    );
+  }
+  return provider === "google" ? <GoogleTripMap {...props} /> : <MapLibreTripMap {...props} />;
+}
+
+function MapLibreTripMap({ source, destination, vehicle, route, path, className }: TripMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const lib = useRef<MapLib | null>(null);
   const map = useRef<MlMap | null>(null);
@@ -141,9 +129,9 @@ export function TripMap({
       if (existing) existing.setLngLat([lng, lat]);
       else markers.current[key] = new ml.Marker({ element: el() }).setLngLat([lng, lat]).addTo(m);
     };
-    place("source", sLng, sLat, () => pinElement("rv-pin rv-pin-source", "A"));
-    place("destination", dLng, dLat, () => pinElement("rv-pin rv-pin-destination", "B"));
-    place("vehicle", vLng, vLat, () => pinElement("rv-truck-wrap", `<span class="rv-truck-ring"></span><span class="rv-truck">${TRUCK_SVG}</span>`));
+    place("source", sLng, sLat, sourcePin);
+    place("destination", dLng, dLat, destinationPin);
+    place("vehicle", vLng, vLat, truckPin);
 
     // Frame everything when the set of things on the map changes, not on every GPS point,
     // so the map never fights the person panning it.

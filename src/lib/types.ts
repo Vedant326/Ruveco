@@ -10,6 +10,12 @@ export interface Place {
   lng: number;
 }
 
+/**
+ * A place search suggestion: an OpenStreetMap place comes with its position; a Google one comes
+ * with its place ID, and its position is fetched from /api/places/details once it is chosen.
+ */
+export type PlaceSuggestion = Place | { address: string; placeId: string };
+
 export interface UserProfile {
   uid: string;
   phone: string | null;

@@ -4,6 +4,7 @@ import { Gauge, Radio } from "lucide-react";
 import { TripMap } from "@/components/trip-map";
 import { STALE_AFTER_MS } from "@/lib/constants";
 import { cx, timeAgo } from "@/lib/format";
+import { useMapProvider } from "@/lib/google-maps";
 import { useNow } from "@/lib/hooks";
 import { useLiveTrip } from "@/lib/live";
 import type { LivePoint, Trip } from "@/lib/types";
@@ -26,6 +27,7 @@ export function LiveMap({ trip, className }: { trip: Trip; className?: string })
   const stale = running && live.latest ? now - live.latest.t > STALE_AFTER_MS : false;
   // Only for a fresh point: an old speed would mislead, and the badge above already says it is waiting.
   const speed = running && !stale ? speedLabel(live.latest) : null;
+  const googleMap = useMapProvider() === "google";
 
   return (
     <div className={cx("relative overflow-hidden rounded-3xl border border-line/70 shadow-card", className)}>
@@ -49,7 +51,13 @@ export function LiveMap({ trip, className }: { trip: Trip; className?: string })
         </span>
       )}
       {speed && (
-        <span className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-sm font-extrabold text-ink shadow-card backdrop-blur">
+        // Raised above Google's logo, which must stay visible (bottom left of a Google map).
+        <span
+          className={cx(
+            "absolute left-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-sm font-extrabold text-ink shadow-card backdrop-blur",
+            googleMap ? "bottom-10" : "bottom-3",
+          )}
+        >
           <Gauge className="h-4 w-4 text-brand-600" />
           {speed}
         </span>

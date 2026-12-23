@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="8 December 2026"
+      updated="22 December 2026"
       intro={
         <p>
           Ruveco helps transport companies create trips, assign drivers and track deliveries live, and helps customers book
@@ -123,8 +123,17 @@ export default function PrivacyPage() {
           <li>
             <strong>Service providers</strong> that run parts of Ruveco for us: Google Firebase (sign-in, database, file storage
             and notifications), our hosting provider, and Razorpay for plan payments (it receives the owner&rsquo;s name, email
-            and phone number to show in its payment window). To search addresses and draw routes, we send addresses or map coordinates,
-            not your name or phone number, to OpenStreetMap-based services (Photon, OSRM and openrouteservice).
+            and phone number to show in its payment window). To show maps, search addresses and work out routes, we send addresses or
+            map coordinates, not your name or phone number, to Google Maps Platform, or to OpenStreetMap-based services (Photon, OSRM
+            and openrouteservice) when we use those instead. Google&rsquo;s maps are covered by the{" "}
+            <ContactLink href="https://maps.google.com/help/terms_maps/" external>
+              Google Maps Additional Terms of Service
+            </ContactLink>{" "}
+            and the{" "}
+            <ContactLink href="https://policies.google.com/privacy" external>
+              Google Privacy Policy
+            </ContactLink>
+            .
           </li>
           <li>
             <strong>Authorities</strong>, if the law requires us to share information.

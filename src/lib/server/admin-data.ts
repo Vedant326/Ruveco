@@ -7,6 +7,7 @@ import { deleteAccount } from "./account-deletion";
 import { MAIN_ADMIN_PHONES, isAdminPhone, logAdmin, type AdminLogEntry, type AdminSession } from "./admin";
 import { clearDriverMode } from "./driver-mode";
 import { ApiError } from "./http";
+import { forgetMapProvider, parseMapProvider, type MapProvider } from "./maps";
 import { bookingStatus, loadBooking, shortPlace } from "./market";
 import { sendPush } from "./push";
 import { addNotification, loadTrip, syncTrackingToken, syncTripAccess, type NotificationInput } from "./trips";
@@ -545,10 +546,12 @@ export async function listAnnouncements() {
  * - minBuild: apps with a lower build number (the number after "+" in the version) must update.
  *   0 turns it off.
  * - maintenance: a message shown at the top of every screen, or null.
+ * - mapProvider: Google Maps or OpenStreetMap for maps, address search and routes (lib/server/maps.ts).
  */
 export interface AppSettings {
   minBuild: number;
   maintenance: string | null;
+  mapProvider: MapProvider;
   updatedAt: number | null;
   updatedBy: string | null;
 }
@@ -558,18 +561,30 @@ export async function readSettings(): Promise<AppSettings> {
   return {
     minBuild: (snap.get("minBuild") as number | undefined) ?? 0,
     maintenance: (snap.get("maintenance") as string | undefined) || null,
+    mapProvider: parseMapProvider(snap.get("mapProvider")),
     updatedAt: (snap.get("updatedAt") as number | undefined) ?? null,
     updatedBy: (snap.get("updatedBy") as string | undefined) ?? null,
   };
 }
 
-export async function saveSettings(admin: AdminSession, input: { minBuild: number; maintenance: string | null }) {
+const MAP_NAMES: Record<MapProvider, string> = { google: "Google Maps", osm: "OpenStreetMap" };
+
+/** [input.mapProvider] is left out by admin apps from before the Maps switch: then the saved choice stays. */
+export async function saveSettings(admin: AdminSession, input: { minBuild: number; maintenance: string | null; mapProvider?: MapProvider }) {
   const before = await readSettings();
-  const next = { minBuild: input.minBuild, maintenance: input.maintenance || null, updatedAt: Date.now(), updatedBy: admin.name };
+  const next = {
+    minBuild: input.minBuild,
+    maintenance: input.maintenance || null,
+    mapProvider: input.mapProvider ?? before.mapProvider,
+    updatedAt: Date.now(),
+    updatedBy: admin.name,
+  };
   await adminDb().doc("config/app").set(next);
+  forgetMapProvider();
   const changes = [
     before.minBuild !== next.minBuild ? `Minimum build ${next.minBuild || "off"}` : null,
     before.maintenance !== next.maintenance ? (next.maintenance ? `Message: ${next.maintenance}` : "Message removed") : null,
+    before.mapProvider !== next.mapProvider ? `Maps: ${MAP_NAMES[next.mapProvider]}` : null,
   ].filter(Boolean);
   if (changes.length) await logAdmin(admin, "Changed app settings", "All apps", changes.join("; "));
   return next;

@@ -1,10 +1,11 @@
 import type { LngLat } from "@/lib/types";
+import { googleMapsOn, googleServerKey } from "./maps";
 
 export interface RouteResult {
   distanceKm: number;
   durationSec: number;
   coords: LngLat[];
-  provider: "ors" | "osrm" | "estimate";
+  provider: "google" | "ors" | "osrm" | "estimate";
 }
 
 interface Point {
@@ -26,6 +27,45 @@ export function downsample<T>(items: T[], max: number): T[] {
   if (items.length <= max) return items;
   const step = (items.length - 1) / (max - 1);
   return Array.from({ length: max }, (_, i) => items[Math.round(i * step)]);
+}
+
+/**
+ * Google Routes API, used while the admin panel's Maps switch is on Google. Google has no truck
+ * profile, so these are car routes and the time is padded for trucks, like OSRM's below.
+ * Traffic is not used, which keeps each request on Google's lowest price.
+ */
+async function googleRoute(from: Point, to: Point): Promise<RouteResult> {
+  const res = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": googleServerKey(),
+      "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.polyline.geoJsonLinestring",
+    },
+    body: JSON.stringify({
+      origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
+      destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
+      travelMode: "DRIVE",
+      routingPreference: "TRAFFIC_UNAWARE",
+      polylineEncoding: "GEO_JSON_LINESTRING",
+      // Google's simplified line keeps the bends: trips store 300 points of it, and ETAs ignore it.
+      polylineQuality: "OVERVIEW",
+      units: "METRIC",
+    }),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!res.ok) throw new Error(`Google routes ${res.status}: ${(await res.text().catch(() => "")).slice(0, 300)}`);
+  const data = await res.json();
+  const route = data.routes?.[0];
+  const coords = route?.polyline?.geoJsonLinestring?.coordinates as LngLat[] | undefined;
+  if (!route || !coords?.length) throw new Error("Google returned no route");
+  return {
+    distanceKm: (route.distanceMeters ?? 0) / 1000,
+    // The duration comes as seconds with an "s", for example "5432s".
+    durationSec: (parseFloat(route.duration) || 0) * 1.3,
+    coords,
+    provider: "google",
+  };
 }
 
 // OpenRouteService (run by HeiGIT) with the truck profile. Free key: about 2,000 requests a day.
@@ -83,8 +123,18 @@ function estimateRoute(from: Point, to: Point): RouteResult {
   };
 }
 
-/** Road distance, travel time and line between two points. Never throws. */
+/**
+ * Road distance, travel time and line between two points. Never throws.
+ * Google first while the Maps switch is on Google; then openrouteservice, OSRM and a straight-line estimate.
+ */
 export async function getRoute(from: Point, to: Point): Promise<RouteResult> {
+  if (await googleMapsOn()) {
+    try {
+      return await googleRoute(from, to);
+    } catch (err) {
+      console.warn("[routing] Google failed, trying ORS", err);
+    }
+  }
   if (process.env.ORS_API_KEY) {
     try {
       return await orsRoute(from, to);
